@@ -8,4 +8,4 @@ if ! docker info >/dev/null 2>&1; then
 fi
 docker compose up -d --build
 for i in $(seq 60); do curl -sf http://localhost:8000/health >/dev/null && break; sleep 1; done
-echo "SIGEC listo: http://localhost:8000/docs"
+echo "SIGEC listo: http://localhost:8000"

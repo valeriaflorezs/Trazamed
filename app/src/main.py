@@ -6,7 +6,9 @@ from contextlib import asynccontextmanager
 
 import psycopg
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
 from .db import consultar_uno, pool
 from .routers import todos
@@ -60,9 +62,19 @@ async def manejar_error_bd(request: Request, exc: psycopg.Error):
     return JSONResponse(status_code=status, content={"error": tipo, "detalle": detalle, "sqlstate": codigo})
 
 
-@app.get("/", tags=["Sistema"], summary="Información de la API")
-def raiz():
-    return {"sistema": "SIGEC", "version": app.version, "documentacion": "/docs"}
+STATIC = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def interfaz():
+    """Interfaz web de SIGEC (HTML + JS que consume esta misma API)."""
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api", tags=["Sistema"], summary="Información de la API")
+def info_api():
+    return {"sistema": "SIGEC", "version": app.version, "documentacion": "/docs", "interfaz": "/"}
 
 
 @app.get("/health", tags=["Sistema"], summary="Estado de la API y de la base de datos")

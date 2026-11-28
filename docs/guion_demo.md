@@ -1,6 +1,6 @@
 # Guion de la demo en vivo (unos 4 minutos)
 
-Abra <http://localhost:8000/docs> y ejecute cada paso con "Try it out".
+Abra la aplicación en <http://localhost:8000> (o el Swagger en <http://localhost:8000/docs> para mostrar la API).
 Para elegir fechas, use **la semana siguiente** al día de la sustentación
 (lunes a viernes, entre 08:00 y 12:00 o entre 14:00 y 18:00).
 

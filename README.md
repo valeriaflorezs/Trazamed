@@ -56,8 +56,24 @@ docker compose up -d --build
 
 Luego abra:
 
-- Documentación interactiva (Swagger): <http://localhost:8000/docs>
+- **Aplicación web SIGEC:** <http://localhost:8000>
+- Documentación interactiva de la API (Swagger): <http://localhost:8000/docs>
 - Estado del sistema: <http://localhost:8000/health>
+
+### Interfaz web
+
+La interfaz (HTML, CSS y JavaScript sin dependencias, en `app/src/static/`) la sirve el
+mismo contenedor de la API y consume sus endpoints. Tiene estas secciones:
+
+| Sección | Qué permite | Lógica de BD que usa |
+|---|---|---|
+| Inicio | Indicadores, próximas citas, facturación por médico, alertas de stock | `vw_resumen_medico`, `vw_agenda_detallada`, `vw_inventario_medicamentos` |
+| Agenda de citas | Filtrar, agendar con turnos libres, atender con fórmula, cancelar, marcar inasistencia, ver detalle y auditoría | `fn_medico_disponible`, `sp_agendar_cita`, `sp_atender_cita`, `sp_cambiar_estado_cita`, triggers |
+| Pacientes | CRUD, búsqueda e historial de citas | `fn_edad_paciente`, `vw_agenda_detallada` |
+| Médicos | Tarjetas con indicadores, CRUD, horario, agenda y facturación por rango | `fn_total_facturado`, `vw_resumen_medico` |
+| Farmacia | Inventario, alerta de stock bajo y reabastecimiento | `vw_inventario_medicamentos`, `trg_descontar_stock` |
+| Reportes | Desempeño por médico y bitácora de auditoría | `vw_resumen_medico`, `trg_auditoria_cita` |
+| Especialidades | CRUD y valor de la consulta | — |
 
 Otros comandos útiles:
 
