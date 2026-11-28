@@ -2,6 +2,8 @@
 
 Proyecto final de **Bases de Datos** (Universidad del Norte, curso 2424).
 
+> Lea primero [CONTEXTO.md](CONTEXTO.md): requisitos cubiertos, cómo ejecutarlo y pendientes.
+
 SIGEC gestiona pacientes, médicos, horarios, citas, consultas, fórmulas médicas,
 inventario de medicamentos y pagos de una clínica. Las reglas de negocio viven
 en **PostgreSQL** (funciones, procedimientos almacenados, vistas y triggers) y
