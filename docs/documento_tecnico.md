@@ -23,8 +23,9 @@ Quedan fuera la autenticación de usuarios y la historia clínica completa.
 
 ## 2. Modelo entidad-relación
 
-El diagrama está en `docs/diagrama_er.md` (Mermaid, exportable a PNG).
-Son 10 tablas: 9 del negocio y 1 de auditoría.
+Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
+
+![Diagrama ER](diagrama_er.png)
 
 **Normalización (3FN):**
 - **1FN:** todos los atributos son atómicos. Los medicamentos de una fórmula van en
@@ -101,10 +102,7 @@ Son 10 tablas: 9 del negocio y 1 de auditoría.
 
 ## 4. Arquitectura
 
-```
-Cliente (Swagger/Postman) ──HTTP:8000──▶ [sigec_api: FastAPI] ──db:5432──▶ [sigec_db: PostgreSQL 16] ── volumen pgdata
-                                         └──────────── red Docker sigec_net (docker-compose) ────────────┘
-```
+![Arquitectura](arquitectura.png)
 
 - **Contenedor APP (`sigec_api`)**: Python 3.12, FastAPI y psycopg 3 con un pool de
   conexiones. Es el único punto de entrada para el cliente.

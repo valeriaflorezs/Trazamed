@@ -39,9 +39,14 @@ flowchart LR
 - Los scripts de `sql/` se ejecutan solos la primera vez que se crea el volumen.
 - El volumen `pgdata` conserva los datos al reiniciar o recrear los contenedores.
 
+![Arquitectura](docs/arquitectura.png)
+
 ## Requisitos
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (incluye `docker compose`).
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (incluye `docker compose`), **o**
+- Docker instalado dentro de WSL (Ubuntu). En ese caso basta con hacer doble clic en
+  **`INICIAR_SIGEC.bat`** (detener con `DETENER_SIGEC.bat`). Mantenga abierta la ventana
+  de logs durante la demo, porque así WSL no se apaga.
 
 ## Cómo levantar el proyecto
 
@@ -90,10 +95,15 @@ sigec/
 │   ├── 04_views.sql        # 3 vistas
 │   ├── 05_triggers.sql     # 3 triggers
 │   └── 06_seed.sql         # datos de prueba
+├── scripts/levantar_wsl.sh # arranque con el Docker de WSL
+├── INICIAR_SIGEC.bat / DETENER_SIGEC.bat
 └── docs/
-    ├── diagrama_er.md      # diagrama ER (Mermaid)
-    ├── documento_tecnico.md
-    └── guion_demo.md       # pasos de la demo en vivo
+    ├── diagrama_er.png / .md       # diagrama ER (imagen y Mermaid)
+    ├── arquitectura.png
+    ├── Documento_Tecnico_SIGEC.docx  # documento entregable (≤ 5 páginas)
+    ├── documento_tecnico.md        # fuente del documento
+    ├── guion_demo.md               # pasos de la demo en vivo
+    └── generar_diagramas.py, md_a_docx.py  # regeneran las imágenes y el .docx
 ```
 
 ## Lógica programada en la base de datos
