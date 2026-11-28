@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Query
 from psycopg.types.json import Jsonb
 
 from .crud import crear_router_crud
-from .db import consultar, consultar_uno
+from .db import consultar, consultar_uno, ejecutar
 from .schemas import AtencionCita, CitaNueva, Especialidad, Horario, Medicamento, Medico, Paciente
 
 # ------------------------------------------------------------------ CRUD
@@ -173,13 +173,13 @@ def atender_cita(id_cita: int, datos: AtencionCita):
 
 @citas.post("/{id_cita}/cancelar", summary="Cancelar cita (sp_cambiar_estado_cita)")
 def cancelar_cita(id_cita: int):
-    consultar_uno("CALL sp_cambiar_estado_cita(%s, 'CANCELADA')", (id_cita,))
+    ejecutar("CALL sp_cambiar_estado_cita(%s, 'CANCELADA')", (id_cita,))
     return obtener_cita(id_cita)
 
 
 @citas.post("/{id_cita}/inasistencia", summary="Marcar inasistencia (sp_cambiar_estado_cita)")
 def marcar_inasistencia(id_cita: int):
-    consultar_uno("CALL sp_cambiar_estado_cita(%s, 'NO_ASISTIO')", (id_cita,))
+    ejecutar("CALL sp_cambiar_estado_cita(%s, 'NO_ASISTIO')", (id_cita,))
     return obtener_cita(id_cita)
 
 
