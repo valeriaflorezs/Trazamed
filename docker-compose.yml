@@ -1,0 +1,62 @@
+name: sigec
+
+services:
+  # ------------------------------------------------------------------
+  # Contenedor de BASE DE DATOS: PostgreSQL con el modelo y la lógica
+  # programable (funciones, procedimientos, vistas y triggers).
+  # Los scripts de ./sql se ejecutan en orden alfabético la primera vez
+  # que se crea el volumen.
+  # ------------------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: sigec_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sigec}
+      POSTGRES_USER: ${POSTGRES_USER:-sigec}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sigec_pass}
+      TZ: America/Bogota
+      PGTZ: America/Bogota
+    command: ["postgres", "-c", "timezone=America/Bogota"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data          # volumen persistente
+      - ./sql:/docker-entrypoint-initdb.d:ro     # scripts de inicialización
+    healthcheck:
+      # -h localhost: solo responde cuando el servidor definitivo ya arrancó
+      # (durante la carga de scripts PostgreSQL no escucha por TCP).
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - sigec_net
+    # Sin "ports": la BD NO se expone al exterior; solo la API puede verla.
+
+  # ------------------------------------------------------------------
+  # Contenedor de APLICACIÓN: API REST (FastAPI) que se conecta a la BD
+  # usando el nombre del servicio "db" como host.
+  # ------------------------------------------------------------------
+  api:
+    build: ./app
+    container_name: sigec_api
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-sigec}
+      DB_USER: ${POSTGRES_USER:-sigec}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-sigec_pass}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - sigec_net
+
+volumes:
+  pgdata:
+
+networks:
+  sigec_net:
+    driver: bridge

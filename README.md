@@ -1,0 +1,156 @@
+# SIGEC: Sistema Integral de Gestión de Citas
+
+Proyecto final de **Bases de Datos** (Universidad del Norte, curso 2424).
+
+SIGEC gestiona pacientes, médicos, horarios, citas, consultas, fórmulas médicas,
+inventario de medicamentos y pagos de una clínica. Las reglas de negocio viven
+en **PostgreSQL** (funciones, procedimientos almacenados, vistas y triggers) y
+se exponen con una **API REST en FastAPI**. Todo corre en contenedores
+orquestados con **docker-compose**.
+
+## Problema
+
+Muchas clínicas pequeñas agendan por teléfono o en hojas de cálculo. Eso causa:
+
+- citas cruzadas (un médico con dos pacientes a la misma hora),
+- citas fuera del horario del médico o en fechas pasadas,
+- inventario de farmacia desactualizado frente a lo recetado,
+- poca trazabilidad sobre quién canceló o cambió una cita,
+- ninguna información sobre inasistencias ni facturación por médico.
+
+SIGEC resuelve esto llevando las reglas al motor de base de datos, de modo que se
+cumplan sin importar quién escriba en las tablas.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    C["Cliente<br/>(navegador, Swagger, Postman)"] -- "HTTP :8000" --> API
+    subgraph Docker["docker-compose · red sigec_net"]
+        API["Contenedor APP<br/>sigec_api<br/>FastAPI + psycopg"] -- "host: db : 5432" --> DB
+        DB[("Contenedor BD<br/>sigec_db<br/>PostgreSQL 16<br/>tablas, fn, sp, vw, trg")]
+        DB --- V[("Volumen pgdata")]
+    end
+    S["./sql/*.sql"] -. "docker-entrypoint-initdb.d" .-> DB
+```
+
+- El cliente **solo habla con la API**. La BD no publica puertos al exterior.
+- La API se conecta a la BD usando el nombre del servicio `db` como host.
+- Los scripts de `sql/` se ejecutan solos la primera vez que se crea el volumen.
+- El volumen `pgdata` conserva los datos al reiniciar o recrear los contenedores.
+
+## Requisitos
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (incluye `docker compose`).
+
+## Cómo levantar el proyecto
+
+```bash
+docker compose up -d --build
+```
+
+Luego abra:
+
+- Documentación interactiva (Swagger): <http://localhost:8000/docs>
+- Estado del sistema: <http://localhost:8000/health>
+
+Otros comandos útiles:
+
+```bash
+docker compose logs -f api      # ver logs de la API
+docker compose ps               # estado de los contenedores
+docker compose down             # detener (conserva los datos)
+docker compose down -v          # detener y BORRAR datos (vuelve a correr los scripts SQL)
+docker compose exec db psql -U sigec -d sigec   # consola SQL dentro del contenedor
+```
+
+> Los scripts de `sql/` solo se ejecutan cuando el volumen está vacío. Si modifica
+> un script, use `docker compose down -v` y vuelva a levantar el proyecto.
+
+## Estructura del repositorio
+
+```
+sigec/
+├── docker-compose.yml
+├── .env.example            # variables opcionales (credenciales, puerto)
+├── README.md
+├── app/
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── src/
+│       ├── main.py         # app FastAPI, manejo de errores de la BD
+│       ├── db.py           # pool de conexiones (host = db)
+│       ├── crud.py         # generador de endpoints CRUD
+│       ├── routers.py      # endpoints que usan fn, sp, vw y triggers
+│       └── schemas.py      # validación de datos de entrada
+├── sql/
+│   ├── 01_schema.sql       # 10 tablas, relaciones y restricciones
+│   ├── 02_functions.sql    # 3 funciones
+│   ├── 03_procedures.sql   # 3 procedimientos con transacciones
+│   ├── 04_views.sql        # 3 vistas
+│   ├── 05_triggers.sql     # 3 triggers
+│   └── 06_seed.sql         # datos de prueba
+└── docs/
+    ├── diagrama_er.md      # diagrama ER (Mermaid)
+    ├── documento_tecnico.md
+    └── guion_demo.md       # pasos de la demo en vivo
+```
+
+## Lógica programada en la base de datos
+
+| Tipo | Nombre | Propósito |
+|---|---|---|
+| Función | `fn_edad_paciente` | Edad actual del paciente (no se guarda un dato derivado) |
+| Función | `fn_medico_disponible` | Valida horario, estado activo y cruces de citas |
+| Función | `fn_total_facturado` | Total facturado por un médico en un rango de fechas |
+| Procedimiento | `sp_agendar_cita` | Agenda con validaciones y bloqueo `FOR UPDATE` contra la concurrencia |
+| Procedimiento | `sp_atender_cita` | Consulta, fórmula, pago y cambio de estado en **una transacción** |
+| Procedimiento | `sp_cambiar_estado_cita` | Cancelar o marcar inasistencia con reglas de estado |
+| Vista | `vw_agenda_detallada` | Cita + paciente + médico + especialidad + pago |
+| Vista | `vw_resumen_medico` | Citas por estado, % de inasistencia y facturación por médico |
+| Vista | `vw_inventario_medicamentos` | Stock, unidades recetadas y alerta de stock bajo |
+| Trigger | `trg_auditoria_cita` | Auditoría de creación y cambios de estado o fecha |
+| Trigger | `trg_validar_cita` | Impide citas en el pasado y cambios sobre citas cerradas |
+| Trigger | `trg_descontar_stock` | Descuenta el inventario al recetar y bloquea si no alcanza |
+
+## Endpoints principales
+
+| Método | Ruta | Usa |
+|---|---|---|
+| GET/POST/PUT/PATCH/DELETE | `/especialidades`, `/medicos`, `/pacientes`, `/medicamentos`, `/horarios` | CRUD |
+| GET | `/pacientes/{id}/edad` | `fn_edad_paciente` |
+| GET | `/pacientes/{id}/historial` | `vw_agenda_detallada` |
+| GET | `/medicos/{id}/disponibilidad?fecha_hora=` | `fn_medico_disponible` |
+| GET | `/medicos/{id}/turnos-libres?fecha=` | `fn_medico_disponible` |
+| GET | `/medicos/{id}/facturado?desde=&hasta=` | `fn_total_facturado` |
+| GET | `/medicos/{id}/agenda` | `vw_agenda_detallada` |
+| GET | `/citas` (filtros: estado, médico, paciente, fechas) | `vw_agenda_detallada` |
+| POST | `/citas` | `sp_agendar_cita` + `trg_validar_cita` + `trg_auditoria_cita` |
+| POST | `/citas/{id}/atender` | `sp_atender_cita` + `trg_descontar_stock` |
+| POST | `/citas/{id}/cancelar`, `/citas/{id}/inasistencia` | `sp_cambiar_estado_cita` |
+| GET | `/citas/{id}/consulta` | consulta + fórmula |
+| GET | `/citas/{id}/auditoria`, `/reportes/auditoria` | tabla llenada por `trg_auditoria_cita` |
+| GET | `/reportes/medicos` | `vw_resumen_medico` |
+| GET | `/reportes/inventario?solo_bajo=true` | `vw_inventario_medicamentos` |
+
+Los errores de negocio que lanzan los procedimientos y triggers (`RAISE EXCEPTION`)
+llegan al cliente como JSON con un código HTTP adecuado (400, 404 o 409).
+
+## Datos de prueba
+
+`06_seed.sql` carga 6 especialidades, 8 médicos con horarios, 20 pacientes,
+10 medicamentos y 25 citas: el historial de las dos semanas anteriores
+(atendidas, canceladas e inasistencias, con consultas, fórmulas y pagos) y la
+agenda de la semana siguiente. Las fechas se calculan a partir del día actual,
+así la demo funciona cualquier día.
+
+## Equipo
+
+| Integrante | Rol en la sustentación |
+|---|---|
+| _Nombre 1_ | Problema y alcance |
+| _Nombre 2_ | Modelo de datos |
+| _Nombre 3_ | Arquitectura y contenedores |
+| _Nombre 4_ | Funciones y procedimientos |
+| _Nombre 5_ | Vistas y triggers |
+| _Nombre 6_ | Demo en vivo y conclusiones |

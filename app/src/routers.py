@@ -1,0 +1,233 @@
+"""Endpoints de la API SIGEC.
+
+* CRUD de catálogos generado con crear_router_crud.
+* Endpoints que consumen la lógica programada en la BD:
+  funciones (fn_*), procedimientos (sp_*), vistas (vw_*) y la tabla de
+  auditoría que llena el trigger trg_auditoria_cita.
+"""
+from datetime import date, datetime
+from typing import Literal, Optional
+
+from fastapi import APIRouter, HTTPException, Query
+from psycopg.types.json import Jsonb
+
+from .crud import crear_router_crud
+from .db import consultar, consultar_uno
+from .schemas import AtencionCita, CitaNueva, Especialidad, Horario, Medicamento, Medico, Paciente
+
+# ------------------------------------------------------------------ CRUD
+especialidades = crear_router_crud(
+    prefijo="especialidades", tabla="especialidad", pk="id_especialidad",
+    modelo=Especialidad, etiqueta="Especialidades",
+)
+medicos = crear_router_crud(
+    prefijo="medicos", tabla="medico", pk="id_medico",
+    modelo=Medico, etiqueta="Médicos",
+)
+pacientes = crear_router_crud(
+    prefijo="pacientes", tabla="paciente", pk="id_paciente",
+    modelo=Paciente, etiqueta="Pacientes",
+)
+medicamentos = crear_router_crud(
+    prefijo="medicamentos", tabla="medicamento", pk="id_medicamento",
+    modelo=Medicamento, etiqueta="Medicamentos",
+)
+horarios = crear_router_crud(
+    prefijo="horarios", tabla="horario_medico", pk="id_horario",
+    modelo=Horario, etiqueta="Horarios", orden="id_medico",
+)
+
+
+# ------------------------------------------------- Pacientes: función + vista
+@pacientes.get("/{id_}/edad", summary="Edad del paciente (función fn_edad_paciente)")
+def edad_paciente(id_: int):
+    return consultar_uno("SELECT %s AS id_paciente, fn_edad_paciente(%s) AS edad", (id_, id_))
+
+
+@pacientes.get("/{id_}/historial", summary="Historial de citas del paciente (vista vw_agenda_detallada)")
+def historial_paciente(id_: int):
+    return consultar(
+        "SELECT * FROM vw_agenda_detallada WHERE id_paciente = %s ORDER BY fecha_hora DESC", (id_,)
+    )
+
+
+# --------------------------------------------------- Médicos: funciones + vista
+@medicos.get("/{id_}/disponibilidad", summary="¿Está disponible? (función fn_medico_disponible)")
+def disponibilidad(
+    id_: int,
+    fecha_hora: datetime = Query(..., examples=["2026-12-07T10:00:00"]),
+    duracion_min: int = Query(30, ge=10, le=120),
+):
+    fila = consultar_uno(
+        "SELECT fn_medico_disponible(%s, %s, %s) AS disponible", (id_, fecha_hora, duracion_min)
+    )
+    return {"id_medico": id_, "fecha_hora": fecha_hora, "duracion_min": duracion_min, **fila}
+
+
+@medicos.get("/{id_}/turnos-libres", summary="Turnos de 30 min libres en un día (usa fn_medico_disponible)")
+def turnos_libres(id_: int, fecha: date = Query(..., examples=["2026-12-07"])):
+    filas = consultar(
+        """
+        SELECT s AS fecha_hora
+        FROM horario_medico h,
+             generate_series(%(f)s::date + h.hora_inicio,
+                             %(f)s::date + h.hora_fin - INTERVAL '30 minutes',
+                             INTERVAL '30 minutes') AS s
+        WHERE h.id_medico = %(id)s
+          AND h.dia_semana = EXTRACT(ISODOW FROM %(f)s::date)
+          AND s > now()
+          AND fn_medico_disponible(%(id)s, s, 30)
+        ORDER BY s
+        """,
+        {"id": id_, "f": fecha},
+    )
+    return {"id_medico": id_, "fecha": fecha, "turnos": [f["fecha_hora"] for f in filas]}
+
+
+@medicos.get("/{id_}/facturado", summary="Total facturado en un rango (función fn_total_facturado)")
+def facturado(id_: int, desde: date, hasta: date):
+    fila = consultar_uno("SELECT fn_total_facturado(%s, %s, %s) AS total", (id_, desde, hasta))
+    return {"id_medico": id_, "desde": desde, "hasta": hasta, **fila}
+
+
+@medicos.get("/{id_}/agenda", summary="Agenda del médico (vista vw_agenda_detallada)")
+def agenda_medico(id_: int, desde: Optional[date] = None, hasta: Optional[date] = None):
+    return consultar(
+        """
+        SELECT * FROM vw_agenda_detallada
+        WHERE id_medico = %s
+          AND (%s::date IS NULL OR fecha_hora::date >= %s::date)
+          AND (%s::date IS NULL OR fecha_hora::date <= %s::date)
+        ORDER BY fecha_hora
+        """,
+        (id_, desde, desde, hasta, hasta),
+    )
+
+
+@medicos.get("/{id_}/horarios", summary="Horario semanal del médico")
+def horarios_medico(id_: int):
+    return consultar(
+        "SELECT * FROM horario_medico WHERE id_medico = %s ORDER BY dia_semana, hora_inicio", (id_,)
+    )
+
+
+# ------------------------------------------------------------------ Citas
+citas = APIRouter(prefix="/citas", tags=["Citas"])
+
+EstadoCita = Literal["PROGRAMADA", "ATENDIDA", "CANCELADA", "NO_ASISTIO"]
+
+
+@citas.get("", summary="Agenda general con filtros (vista vw_agenda_detallada)")
+def listar_citas(
+    estado: Optional[EstadoCita] = None,
+    id_medico: Optional[int] = None,
+    id_paciente: Optional[int] = None,
+    desde: Optional[date] = None,
+    hasta: Optional[date] = None,
+):
+    return consultar(
+        """
+        SELECT * FROM vw_agenda_detallada
+        WHERE (%(estado)s::text IS NULL OR estado = %(estado)s)
+          AND (%(med)s::int     IS NULL OR id_medico = %(med)s)
+          AND (%(pac)s::int     IS NULL OR id_paciente = %(pac)s)
+          AND (%(desde)s::date  IS NULL OR fecha_hora::date >= %(desde)s)
+          AND (%(hasta)s::date  IS NULL OR fecha_hora::date <= %(hasta)s)
+        ORDER BY fecha_hora
+        """,
+        {"estado": estado, "med": id_medico, "pac": id_paciente, "desde": desde, "hasta": hasta},
+    )
+
+
+@citas.get("/{id_cita}", summary="Detalle de una cita (vista vw_agenda_detallada)")
+def obtener_cita(id_cita: int):
+    fila = consultar_uno("SELECT * FROM vw_agenda_detallada WHERE id_cita = %s", (id_cita,))
+    if not fila:
+        raise HTTPException(status_code=404, detail=f"No existe la cita {id_cita}")
+    return fila
+
+
+@citas.post("", status_code=201, summary="Agendar cita (procedimiento sp_agendar_cita)")
+def agendar_cita(datos: CitaNueva):
+    res = consultar_uno(
+        "CALL sp_agendar_cita(%s, %s, %s, %s, %s, NULL)",
+        (datos.id_paciente, datos.id_medico, datos.fecha_hora, datos.motivo, datos.duracion_min),
+    )
+    return obtener_cita(res["p_id_cita"])
+
+
+@citas.post("/{id_cita}/atender", summary="Atender cita: consulta + fórmula + pago (sp_atender_cita)")
+def atender_cita(id_cita: int, datos: AtencionCita):
+    res = consultar_uno(
+        "CALL sp_atender_cita(%s, %s, %s, %s, %s, NULL)",
+        (
+            id_cita,
+            datos.diagnostico,
+            datos.observaciones,
+            Jsonb([m.model_dump() for m in datos.medicamentos]),
+            datos.metodo_pago,
+        ),
+    )
+    return {"cita": obtener_cita(id_cita), **consulta_de_cita(id_cita), "id_consulta": res["p_id_consulta"]}
+
+
+@citas.post("/{id_cita}/cancelar", summary="Cancelar cita (sp_cambiar_estado_cita)")
+def cancelar_cita(id_cita: int):
+    consultar_uno("CALL sp_cambiar_estado_cita(%s, 'CANCELADA')", (id_cita,))
+    return obtener_cita(id_cita)
+
+
+@citas.post("/{id_cita}/inasistencia", summary="Marcar inasistencia (sp_cambiar_estado_cita)")
+def marcar_inasistencia(id_cita: int):
+    consultar_uno("CALL sp_cambiar_estado_cita(%s, 'NO_ASISTIO')", (id_cita,))
+    return obtener_cita(id_cita)
+
+
+@citas.get("/{id_cita}/consulta", summary="Consulta y fórmula médica de una cita atendida")
+def consulta_de_cita(id_cita: int):
+    consulta = consultar_uno("SELECT * FROM consulta WHERE id_cita = %s", (id_cita,))
+    if not consulta:
+        raise HTTPException(status_code=404, detail=f"La cita {id_cita} no tiene consulta registrada")
+    formula = consultar(
+        """
+        SELECT fd.id_medicamento, m.nombre, m.presentacion, fd.cantidad, fd.indicaciones
+        FROM formula_detalle fd
+        JOIN medicamento m ON m.id_medicamento = fd.id_medicamento
+        WHERE fd.id_consulta = %s
+        ORDER BY m.nombre
+        """,
+        (consulta["id_consulta"],),
+    )
+    return {"consulta": consulta, "formula": formula}
+
+
+@citas.get("/{id_cita}/auditoria", summary="Historial de cambios (tabla llenada por trg_auditoria_cita)")
+def auditoria_cita(id_cita: int):
+    return consultar(
+        "SELECT * FROM auditoria_cita WHERE id_cita = %s ORDER BY fecha_evento, id_auditoria", (id_cita,)
+    )
+
+
+# ------------------------------------------------------------------ Reportes
+reportes = APIRouter(prefix="/reportes", tags=["Reportes"])
+
+
+@reportes.get("/medicos", summary="Indicadores por médico (vista vw_resumen_medico)")
+def resumen_medicos():
+    return consultar("SELECT * FROM vw_resumen_medico ORDER BY total_facturado DESC")
+
+
+@reportes.get("/inventario", summary="Inventario y alertas de stock (vista vw_inventario_medicamentos)")
+def inventario(solo_bajo: bool = False):
+    return consultar(
+        "SELECT * FROM vw_inventario_medicamentos WHERE (NOT %s OR estado_stock = 'BAJO') ORDER BY nombre",
+        (solo_bajo,),
+    )
+
+
+@reportes.get("/auditoria", summary="Últimos eventos de auditoría de citas")
+def auditoria_general(limit: int = Query(50, ge=1, le=500)):
+    return consultar("SELECT * FROM auditoria_cita ORDER BY id_auditoria DESC LIMIT %s", (limit,))
+
+
+todos = [especialidades, medicos, pacientes, medicamentos, horarios, citas, reportes]
