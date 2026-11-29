@@ -7,12 +7,13 @@
   <meta name="description" content="Trazamed: citas, atención, farmacia y auditoría para clínicas. Cada regla del negocio se ejecuta en PostgreSQL.">
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=25">
-  <link rel="stylesheet" href="/static/site.css?v=25">
-  <link rel="stylesheet" href="/static/estilo.css?v=25">
-  <link rel="stylesheet" href="/static/bento.css?v=25">
-  <link rel="stylesheet" href="/static/vidrio.css?v=25">
-  <link rel="stylesheet" href="/static/movil.css?v=25">
+  <link rel="stylesheet" href="/static/styles.css?v=26">
+  <link rel="stylesheet" href="/static/site.css?v=26">
+  <link rel="stylesheet" href="/static/estilo.css?v=26">
+  <link rel="stylesheet" href="/static/bento.css?v=26">
+  <link rel="stylesheet" href="/static/vidrio.css?v=26">
+  <link rel="stylesheet" href="/static/bd.css?v=26">
+  <link rel="stylesheet" href="/static/movil.css?v=26">
 </head>
 <body class="site">
 
@@ -21,6 +22,7 @@
     <nav class="top-izq" aria-label="Secciones">
       <a class="enlace" href="#trazabilidad">Trazabilidad</a>
       <a class="enlace" href="#especialidades">Especialidades</a>
+      <a class="enlace" href="#modelo">Modelo de datos</a>
       <a class="enlace" href="#movil">Agenda</a>
       <a class="enlace" href="#equipo">Equipo</a>
     </nav>
@@ -171,9 +173,17 @@
     </div>
   </section>
 
+  <!-- ====================================================== MODELO DE DATOS -->
+  <section class="seccion2" id="modelo">
+    <div class="enc2"><div class="etq"><span class="mk"></span>07 / MODELO DE DATOS</div><h2>Así se relacionan los datos</h2>
+      <p>Modelo entidad-relación normalizado a 3FN: catálogos (azul), movimientos del negocio (verde) y auditoría (ámbar). Las reglas viven en PostgreSQL, no en la interfaz.</p></div>
+    <article class="t er-panel revela"><div id="erLanding" aria-live="polite"></div>
+      <div class="er-datos" id="erDatos"></div></article>
+  </section>
+
   <!-- ====================================================== EQUIPO -->
   <section class="seccion2" id="equipo">
-    <div class="enc2"><div class="etq"><span class="mk"></span>07 / EL EQUIPO</div><h2>Quienes lo construyeron</h2>
+    <div class="enc2"><div class="etq"><span class="mk"></span>08 / EL EQUIPO</div><h2>Quienes lo construyeron</h2>
       <p>Proyecto final de Bases de Datos · Universidad del Norte · curso 2424.</p></div>
     <div class="equipo2">
       <div class="t revela"><span class="sq">AP</span><b>Andrés Parejo</b><small>Problema y alcance</small></div>
@@ -206,7 +216,8 @@
   <text x="45" y="160" style="font-family:var(--font);font-weight:600;font-size:16.5px;letter-spacing:0.145em" fill="var(--txt-2)">SISTEMA DE GESTIÓN Y TRAZABILIDAD CLÍNICA</text>
 </svg></div><br>Trazamed · Sistema de gestión y trazabilidad clínica · Bases de Datos 2424 · Universidad del Norte</footer>
 
-<script src="/static/iconos.js?v=25"></script>
+<script src="/static/er.js?v=26"></script>
+<script src="/static/iconos.js?v=26"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
@@ -240,6 +251,12 @@
     window.pintarIconos(); revelar();
   }).catch(function () {});
 
+  (function () {
+    var info = window.ER.dibujar($("#erLanding"), window.ER.ESTATICO);
+    $("#erDatos").innerHTML = ['<span class="chip tbl">' + info.tablas + " tablas</span>", '<span class="chip tbl">' + info.relaciones + " llaves foráneas</span>",
+      '<span class="chip vw">3 vistas</span>', '<span class="chip sp">4 procedimientos</span>', '<span class="chip fn">3 funciones</span>', '<span class="chip trg">3 triggers</span>'].join("");
+  })();
+
   var dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], hoy = new Date(), ch = "";
   for (var i = 1; i <= 5; i++) { var f = new Date(hoy.getTime() + i * 864e5); ch += '<span class="' + (i === 2 ? "sel" : "") + '"><small>' + dias[f.getDay()] + "</small><b>" + f.getDate() + "</b></span>"; }
   $("#fechasMovil").innerHTML = ch;
@@ -250,6 +267,6 @@
   revelar();
 })();
 </script>
-<script src="/static/vidrio.js?v=25"></script>
+<script src="/static/vidrio.js?v=26"></script>
 </body>
 </html>

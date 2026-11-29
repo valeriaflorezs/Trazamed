@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth
+from . import auth, basedatos
 from .db import consultar_uno, inicializar_esquema, pool, usuario_ctx
 from .routers import todos
 
@@ -45,6 +45,7 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(basedatos.router)
 for router in todos:
     app.include_router(router)
 
