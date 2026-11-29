@@ -199,7 +199,7 @@ function pintarOperador() {
 }
 let BD_OK = null;
 document.addEventListener("click", (ev) => { if (!ev.target.closest(".usuario")) $(".usuario")?.classList.remove("abierto"); });
-async function salir() { try { await fetch("/auth/logout", { method: "POST" }); } catch { /* */ } location.href = "/"; }
+async function salir() { try { await fetch("/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" }); } catch { /* */ } location.replace("/login"); }
 const finDeHoy = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
 const puedeAtender = (c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) <= finDeHoy();
 

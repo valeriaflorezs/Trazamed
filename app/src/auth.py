@@ -175,8 +175,12 @@ def login(datos: Ingreso, request: Request, response: Response):
 
 
 @router.post("/logout", summary="Cerrar sesión")
-def logout(response: Response):
-    response.delete_cookie(COOKIE, path="/")
+def logout(request: Request, response: Response):
+    # Mismos atributos con que se creó el cookie: los navegadores móviles ignoran
+    # el borrado de un cookie Secure si el Set-Cookie de borrado no es también Secure.
+    seguro = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    response.delete_cookie(COOKIE, path="/", secure=seguro, httponly=True, samesite="lax")
+    response.headers["Cache-Control"] = "no-store"
     return {"ok": True}
 
 
