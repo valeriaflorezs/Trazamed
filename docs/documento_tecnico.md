@@ -19,11 +19,11 @@ de datos**, así se cumplen siempre, sin importar qué aplicación escriba en la
 
 **Alcance:** agendamiento validado, atención de citas (diagnóstico, fórmula y pago),
 cancelación e inasistencia, control de inventario, auditoría y reportes gerenciales.
-Quedan fuera la autenticación individual de usuarios (la interfaz solo identifica al operador para la auditoría) y la historia clínica completa.
+La aplicación tiene acceso con usuario y contraseña (registro, sesión y roles ADMIN/OPERADOR); queda fuera la historia clínica completa.
 
 ## 2. Modelo entidad-relación
 
-Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
+Son 10 tablas del modelo clínico: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`). Aparte existe la tabla de soporte `usuario` (cuentas de acceso a la aplicación), fuera del diagrama.
 
 ![Diagrama ER](diagrama_er.png)
 
@@ -93,6 +93,7 @@ Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
 | | valor_medicamentos | NUMERIC(12,2) | ≥ 0, DEFAULT 0 | Parte del total que corresponde a lo recetado |
 | | metodo | VARCHAR(15) | EFECTIVO/TARJETA/TRANSFERENCIA/EPS | Medio de pago |
 | | fecha_pago | TIMESTAMP | DEFAULT now() | Fecha del pago |
+| usuario (soporte) | id_usuario, usuario, nombre, email, clave_hash, rol, es_demo | SERIAL, VARCHAR… | PK, UNIQUE usuario y email, rol ADMIN/OPERADOR | Cuentas de la aplicación; la clave se guarda como hash PBKDF2-SHA256 con sal |
 | auditoria_cita | id_auditoria | BIGSERIAL | PK | Identificador |
 | | id_cita | INT | NOT NULL (sin FK, a propósito) | Cita afectada |
 | | operacion | VARCHAR(10) | INSERT/UPDATE/DELETE | Tipo de cambio |

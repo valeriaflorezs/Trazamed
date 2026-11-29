@@ -58,9 +58,17 @@ docker compose up -d --build
 
 Luego abra:
 
-- **Aplicación web SIGEC:** <http://localhost:8000>
+- **Página de inicio (landing):** <http://localhost:8000> · **Acceso y registro:** <http://localhost:8000/login> · **Panel:** <http://localhost:8000/app>
 - Documentación interactiva de la API (Swagger): <http://localhost:8000/docs>
 - Estado del sistema: <http://localhost:8000/health>
+
+### Acceso de usuarios
+
+La landing es pública. El panel y la API exigen sesión: `/login` permite **ingresar** o **crear cuenta**
+(contraseñas con PBKDF2-SHA256, cookie `HttpOnly` firmada, límite de intentos). Hay una cuenta ficticia de
+demostración: usuario `demo`, contraseña `Demo2026!` (rol ADMIN). Las cuentas nuevas son OPERADOR y no pueden
+eliminar registros. El nombre del usuario queda en la auditoría de cada cita (`auditoria_cita.usuario_app`).
+En producción defina `SECRET_KEY`. La tabla `usuario` se crea sola (`sql/07_usuarios.sql`).
 
 ### Interfaz web
 

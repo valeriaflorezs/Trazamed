@@ -1,29 +1,33 @@
 """SIGEC API - punto de entrada de la aplicación FastAPI.
 
-Documentación interactiva (Swagger): http://localhost:8000/docs
+Páginas:  /  (landing pública)  ·  /login  ·  /app  (panel, requiere sesión)
+API:      todas las rutas, salvo /auth y /health, requieren sesión iniciada.
+Documentación interactiva (Swagger): /docs (requiere sesión)
 """
-import base64
 import logging
-import os
-import re
-import secrets
-from urllib.parse import unquote
 from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import quote
 
 import psycopg
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pathlib import Path
 
+from . import auth
 from .db import consultar_uno, inicializar_esquema, pool, usuario_ctx
 from .routers import todos
+
+STATIC = Path(__file__).parent / "static"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     pool.open(wait=True, timeout=60)  # espera a que la BD acepte conexiones
-    logging.getLogger("uvicorn").info("SIGEC BD: %s", inicializar_esquema())
+    log = logging.getLogger("uvicorn")
+    log.info("SIGEC BD: %s", inicializar_esquema())
+    auth.asegurar_usuarios()
+    log.info("SIGEC acceso: tabla usuario lista (usuario demo: %s)", auth.DEMO_USUARIO)
     yield
     pool.close()
 
@@ -36,42 +40,38 @@ app = FastAPI(
         "funciones `fn_*`, procedimientos `sp_*`, vistas `vw_*` y triggers de auditoría, "
         "validación y control de inventario."
     ),
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
+app.include_router(auth.router)
 for router in todos:
     app.include_router(router)
 
-# Protección opcional (recomendada al publicar en Internet, p. ej. Railway):
-# si APP_PASSWORD está definida, toda la app pide usuario y contraseña (HTTP Basic).
-APP_USER = os.getenv("APP_USER", "sigec")
-APP_PASSWORD = os.getenv("APP_PASSWORD")
-
-
-def _operador(request: Request, usuario_basic: str | None) -> str | None:
-    """Nombre del operador: cabecera X-Usuario (la envía la interfaz) o el usuario HTTP Basic."""
-    crudo = unquote(request.headers.get("x-usuario", "")).strip()
-    limpio = re.sub(r"[^\w .@-]", "", crudo, flags=re.UNICODE)[:60].strip()
-    return limpio or usuario_basic
+# --------------------------------------------------------------- control de acceso
+PUBLICAS_EXACTAS = {"/", "/login", "/health", "/favicon.ico"}
+PUBLICAS_PREFIJO = ("/static/", "/auth/")
 
 
 @app.middleware("http")
-async def proteger(request: Request, call_next):
-    usuario_basic = None
-    if APP_PASSWORD and request.url.path != "/health":
-        ok = False
-        cab = request.headers.get("authorization", "")
-        if cab.lower().startswith("basic "):
-            try:
-                usuario, _, clave = base64.b64decode(cab[6:]).decode().partition(":")
-                ok = secrets.compare_digest(usuario, APP_USER) and secrets.compare_digest(clave, APP_PASSWORD)
-                usuario_basic = usuario if ok else None
-            except Exception:
-                ok = False
-        if not ok:
-            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="SIGEC"'})
-    usuario_ctx.set(_operador(request, usuario_basic))
+async def control_acceso(request: Request, call_next):
+    ruta = request.url.path
+    sesion = auth.leer_sesion(request)
+    request.state.sesion = sesion
+    # El operador que queda en la auditoría es el de la sesión (no se puede falsificar desde el cliente).
+    usuario_ctx.set(sesion["nombre"] if sesion else None)
+
+    if ruta == "/login" and sesion:
+        return RedirectResponse("/app", status_code=302)
+    if ruta in PUBLICAS_EXACTAS or ruta.startswith(PUBLICAS_PREFIJO):
+        return await call_next(request)
+
+    if not sesion:
+        if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+            return RedirectResponse(f"/login?next={quote(ruta)}", status_code=302)
+        return JSONResponse({"detail": "Debe iniciar sesión"}, status_code=401)
+    if request.method == "DELETE" and sesion.get("rol") != "ADMIN":
+        return JSONResponse({"detail": "Solo un administrador puede eliminar registros"}, status_code=403)
     return await call_next(request)
 
 
@@ -100,19 +100,30 @@ async def manejar_error_bd(request: Request, exc: psycopg.Error):
     return JSONResponse(status_code=status, content={"error": tipo, "detalle": detalle, "sqlstate": codigo})
 
 
-STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 @app.get("/", include_in_schema=False)
+def landing():
+    """Página de inicio pública."""
+    return FileResponse(STATIC / "landing.html")
+
+
+@app.get("/login", include_in_schema=False)
+def pagina_login():
+    """Acceso y registro."""
+    return FileResponse(STATIC / "login.html")
+
+
+@app.get("/app", include_in_schema=False)
 def interfaz():
-    """Interfaz web de SIGEC (HTML + JS que consume esta misma API)."""
+    """Panel de SIGEC (HTML + JS que consume esta misma API). Requiere sesión."""
     return FileResponse(STATIC / "index.html")
 
 
 @app.get("/api", tags=["Sistema"], summary="Información de la API")
 def info_api():
-    return {"sistema": "SIGEC", "version": app.version, "documentacion": "/docs", "interfaz": "/"}
+    return {"sistema": "SIGEC", "version": app.version, "documentacion": "/docs", "interfaz": "/app"}
 
 
 @app.get("/health", tags=["Sistema"], summary="Estado de la API y de la base de datos")

@@ -1,0 +1,196 @@
+"""Autenticación de SIGEC: registro, inicio de sesión y cookie firmada.
+
+* Contraseñas: PBKDF2-HMAC-SHA256 con sal aleatoria (biblioteca estándar).
+* Sesión: cookie HttpOnly firmada con HMAC (SECRET_KEY), sin estado en el servidor.
+* Roles: ADMIN (puede eliminar registros) y OPERADOR (el que se crea al registrarse).
+* Protección básica contra fuerza bruta (límite de intentos por IP y usuario).
+"""
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import secrets
+import time
+from typing import Optional
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+
+from .db import consultar_uno, ejecutar
+
+log = logging.getLogger("uvicorn")
+
+COOKIE = "sigec_sesion"
+SECRET = (os.getenv("SECRET_KEY") or "").encode()
+if not SECRET:
+    SECRET = secrets.token_bytes(32)
+    log.warning("SECRET_KEY no definida: las sesiones se invalidan al reiniciar. Defínala en producción.")
+
+ITER = 200_000
+DEMO_USUARIO, DEMO_CLAVE = "demo", "Demo2026!"
+SESION_CORTA, SESION_LARGA = 8 * 3600, 30 * 24 * 3600
+
+router = APIRouter(prefix="/auth", tags=["Acceso"])
+
+
+# ------------------------------------------------------------------ hashes
+def hashear(clave: str) -> str:
+    sal = secrets.token_bytes(16)
+    h = hashlib.pbkdf2_hmac("sha256", clave.encode(), sal, ITER)
+    return f"pbkdf2_sha256${ITER}${base64.b64encode(sal).decode()}${base64.b64encode(h).decode()}"
+
+
+def verificar(clave: str, guardado: str) -> bool:
+    try:
+        _, it, sal, h = guardado.split("$")
+        calc = hashlib.pbkdf2_hmac("sha256", clave.encode(), base64.b64decode(sal), int(it))
+        return hmac.compare_digest(calc, base64.b64decode(h))
+    except Exception:
+        return False
+
+
+HASH_FALSO = hashear(secrets.token_hex(8))  # para igualar tiempos si el usuario no existe
+
+
+# ------------------------------------------------------------------ cookie firmada
+def _firmar(datos: dict) -> str:
+    cuerpo = base64.urlsafe_b64encode(json.dumps(datos, separators=(",", ":")).encode()).decode().rstrip("=")
+    firma = base64.urlsafe_b64encode(hmac.new(SECRET, cuerpo.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+    return f"{cuerpo}.{firma}"
+
+
+def leer_sesion(request: Request) -> Optional[dict]:
+    token = request.cookies.get(COOKIE)
+    if not token or "." not in token:
+        return None
+    cuerpo, firma = token.rsplit(".", 1)
+    esperada = base64.urlsafe_b64encode(hmac.new(SECRET, cuerpo.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+    if not hmac.compare_digest(firma, esperada):
+        return None
+    try:
+        datos = json.loads(base64.urlsafe_b64decode(cuerpo + "=" * (-len(cuerpo) % 4)))
+    except Exception:
+        return None
+    return datos if datos.get("exp", 0) > time.time() else None
+
+
+def _abrir_sesion(request: Request, response: Response, u: dict, recordar: bool) -> dict:
+    dur = SESION_LARGA if recordar else SESION_CORTA
+    publico = {"id": u["id_usuario"], "usuario": u["usuario"], "nombre": u["nombre"], "rol": u["rol"], "demo": u["es_demo"]}
+    token = _firmar({**publico, "exp": int(time.time()) + dur})
+    seguro = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    response.set_cookie(COOKIE, token, max_age=dur if recordar else None, httponly=True, samesite="lax", secure=seguro, path="/")
+    return publico
+
+
+# ------------------------------------------------------------------ límite de intentos
+_intentos: dict[str, list[float]] = {}
+
+
+def _limitar(clave: str, maximo: int, ventana: int) -> None:
+    ahora = time.time()
+    lista = [t for t in _intentos.get(clave, []) if ahora - t < ventana]
+    if len(lista) >= maximo:
+        raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
+    lista.append(ahora)
+    _intentos[clave] = lista
+
+
+def _ip(request: Request) -> str:
+    return request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
+
+
+# ------------------------------------------------------------------ modelos
+class Registro(BaseModel):
+    nombre: str = Field(min_length=2, max_length=80)
+    usuario: str = Field(pattern=r"^[a-z0-9_.]{3,30}$", description="3-30 caracteres: minúsculas, números, punto o guion bajo")
+    email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", max_length=120)
+    clave: str = Field(min_length=8, max_length=72)
+    recordar: bool = False
+
+
+class Ingreso(BaseModel):
+    usuario: str = Field(min_length=1, max_length=60)
+    clave: str = Field(min_length=1, max_length=72)
+    recordar: bool = False
+
+
+# ------------------------------------------------------------------ arranque
+DDL_USUARIO = """
+CREATE TABLE IF NOT EXISTS usuario (
+    id_usuario     SERIAL       PRIMARY KEY,
+    usuario        VARCHAR(30)  NOT NULL UNIQUE CHECK (usuario ~ '^[a-z0-9_.]{3,30}$'),
+    nombre         VARCHAR(80)  NOT NULL,
+    email          VARCHAR(120) NOT NULL UNIQUE,
+    clave_hash     TEXT         NOT NULL,
+    rol            VARCHAR(10)  NOT NULL DEFAULT 'OPERADOR' CHECK (rol IN ('ADMIN', 'OPERADOR')),
+    es_demo        BOOLEAN      NOT NULL DEFAULT FALSE,
+    fecha_registro TIMESTAMP    NOT NULL DEFAULT now(),
+    ultimo_ingreso TIMESTAMP
+)"""  # mismo DDL que sql/07_usuarios.sql (la imagen de la API no incluye la carpeta sql en docker-compose)
+
+
+def asegurar_usuarios() -> None:
+    """Crea la tabla `usuario` si falta (también en bases ya existentes) y el usuario ficticio de demostración."""
+    ejecutar(DDL_USUARIO)
+    if not consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (DEMO_USUARIO,)):
+        ejecutar(
+            "INSERT INTO usuario (usuario, nombre, email, clave_hash, rol, es_demo) VALUES (%s, %s, %s, %s, 'ADMIN', TRUE)",
+            (DEMO_USUARIO, "Camila Demo", "demo@sigec.demo", hashear(DEMO_CLAVE)),
+        )
+    else:
+        ejecutar("UPDATE usuario SET nombre = 'Camila Demo' WHERE usuario = %s AND es_demo", (DEMO_USUARIO,))
+
+
+# ------------------------------------------------------------------ endpoints
+@router.post("/registro", status_code=201, summary="Crear cuenta (rol OPERADOR)")
+def registro(datos: Registro, request: Request, response: Response):
+    _limitar("reg:" + _ip(request), 10, 3600)
+    if consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (datos.usuario,)):
+        raise HTTPException(409, "Ese nombre de usuario ya está en uso")
+    if consultar_uno("SELECT 1 FROM usuario WHERE lower(email) = lower(%s)", (datos.email,)):
+        raise HTTPException(409, "Ya existe una cuenta con ese correo")
+    u = consultar_uno(
+        """INSERT INTO usuario (usuario, nombre, email, clave_hash, ultimo_ingreso)
+           VALUES (%s, %s, %s, %s, now()) RETURNING *""",
+        (datos.usuario, datos.nombre.strip(), datos.email.strip().lower(), hashear(datos.clave)),
+    )
+    return _abrir_sesion(request, response, u, datos.recordar)
+
+
+@router.post("/login", summary="Iniciar sesión")
+def login(datos: Ingreso, request: Request, response: Response):
+    nombre = datos.usuario.strip().lower()
+    _limitar(f"login:{_ip(request)}:{nombre}", 6, 300)
+    u = consultar_uno("SELECT * FROM usuario WHERE usuario = %s OR lower(email) = %s", (nombre, nombre))
+    ok = verificar(datos.clave, u["clave_hash"] if u else HASH_FALSO)
+    if not (u and ok):
+        raise HTTPException(401, "Usuario o contraseña incorrectos")
+    ejecutar("UPDATE usuario SET ultimo_ingreso = now() WHERE id_usuario = %s", (u["id_usuario"],))
+    _intentos.pop(f"login:{_ip(request)}:{nombre}", None)
+    return _abrir_sesion(request, response, u, datos.recordar)
+
+
+@router.post("/logout", summary="Cerrar sesión")
+def logout(response: Response):
+    response.delete_cookie(COOKIE, path="/")
+    return {"ok": True}
+
+
+@router.get("/yo", summary="Usuario de la sesión actual")
+def yo(request: Request):
+    s = leer_sesion(request)
+    if not s:
+        raise HTTPException(401, "Sin sesión")
+    return {k: s[k] for k in ("id", "usuario", "nombre", "rol", "demo")}
+
+
+@router.get("/estadisticas", summary="Cifras públicas para la página de inicio")
+def estadisticas():
+    return consultar_uno(
+        """SELECT (SELECT COUNT(*) FROM paciente) AS pacientes, (SELECT COUNT(*) FROM medico WHERE activo) AS medicos,
+                  (SELECT COUNT(*) FROM cita) AS citas, (SELECT COUNT(*) FROM cita WHERE estado = 'ATENDIDA') AS atendidas"""
+    )

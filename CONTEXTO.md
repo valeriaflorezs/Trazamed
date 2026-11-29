@@ -23,7 +23,7 @@ Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de
 
 ## Cómo ejecutarlo
 
-- **Con Docker Desktop:** dentro de esta carpeta, ejecutar `docker compose up -d --build` y abrir <http://localhost:8000>.
+- **Con Docker Desktop:** dentro de esta carpeta, ejecutar `docker compose up -d --build` y abrir <http://localhost:8000> (landing). Entrar con `demo` / `Demo2026!` o crear una cuenta.
 - **Con Docker dentro de WSL (sin Docker Desktop):** doble clic en `INICIAR_SIGEC.bat`.
   No cierre la ventana de logs, porque si se cierra WSL se apaga. Para detener todo: `DETENER_SIGEC.bat`.
 - **Reiniciar los datos de prueba:** `docker compose down -v` y luego levantar de nuevo.

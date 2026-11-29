@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIGEC · Gestión Integral de Citas médicas</title>
+  <meta name="description" content="SIGEC: sistema de citas, atención, farmacia y auditoría para clínicas. Las reglas del negocio viven en PostgreSQL.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233b82f6'/%3E%3Cstop offset='1' stop-color='%2314b8a6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='white'/%3E%3C/svg%3E">
+  <script>try{var t=localStorage.getItem("sigec-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
+  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/site.css?v=5">
+</head>
+<body class="site">
+
+<header class="site-top">
+  <div class="wrap">
+    <div class="top-izq">
+      <a class="btn btn-login" id="btnLogin" href="/login">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+        <span id="txtLogin">Iniciar sesión</span>
+      </a>
+      <a class="btn btn-ghost" id="btnRegistro" href="/login?tab=registro">Crear cuenta</a>
+    </div>
+    <a class="marca-web centro" href="/" aria-label="SIGEC inicio">
+      <span class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><b>SIGEC</b>
+    </a>
+    <nav class="top-der" aria-label="Secciones">
+      <a class="enlace" href="#funciones">Funciones</a>
+      <a class="enlace" href="#arquitectura">Arquitectura</a>
+      <a class="enlace" href="#equipo">Equipo</a>
+      <button class="icon-btn" id="btnTema" aria-label="Cambiar tema" title="Cambiar tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="etiqueta"><i></i> Proyecto final · Bases de Datos 2424</span>
+        <h1>Las citas de tu clínica, <span class="grad">con las reglas dentro de la base de datos</span></h1>
+        <p class="lead">Agenda, atención con fórmula y pago, farmacia y auditoría en un solo lugar. Cada regla de negocio se ejecuta en PostgreSQL con funciones, procedimientos, vistas y triggers, sin importar quién escriba en las tablas.</p>
+        <div class="cta">
+          <a class="btn btn-grande" href="/login?demo=1">Probar con usuario demo →</a>
+          <a class="btn btn-grande btn-ghost" href="/login?tab=registro">Crear mi cuenta</a>
+        </div>
+        <div class="tecnologias"><span>PostgreSQL 16</span><span>FastAPI</span><span>Docker Compose</span><span>Railway</span></div>
+      </div>
+
+      <div class="maqueta" aria-hidden="true">
+        <div class="maqueta-cab"><i></i><i></i><i></i><span>sigec · panel</span></div>
+        <div class="maqueta-cuerpo">
+          <div class="mini-kpis">
+            <div class="mini-kpi"><b data-n="citas">29</b><small>Citas</small></div>
+            <div class="mini-kpi"><b data-n="atendidas">13</b><small>Atendidas</small></div>
+            <div class="mini-kpi"><b>$1.2M</b><small>Facturado</small></div>
+          </div>
+          <div class="mini-fila">
+            <div class="mini-card"><h4>Citas por día</h4>
+              <div class="mini-barras"><i style="height:35%;animation-delay:.1s"></i><i style="height:60%;animation-delay:.2s"></i><i style="height:45%;animation-delay:.3s"></i><i style="height:85%;animation-delay:.4s"></i><i style="height:55%;animation-delay:.5s"></i><i style="height:100%;animation-delay:.6s"></i><i style="height:70%;animation-delay:.7s"></i><i style="height:40%;animation-delay:.8s"></i></div></div>
+            <div class="mini-card"><h4>Próximas citas</h4>
+              <div class="mini-cita"><span class="pto" style="background:var(--pri)"></span>09:00 · Control</div>
+              <div class="mini-cita"><span class="pto" style="background:var(--ok)"></span>10:00 · Hombro</div>
+              <div class="mini-cita"><span class="pto" style="background:var(--warn)"></span>11:00 · Pediatría</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap cifras" id="cifras">
+      <div class="cifra"><b data-c="pacientes">0</b><span>pacientes registrados</span></div>
+      <div class="cifra"><b data-c="medicos">0</b><span>médicos activos</span></div>
+      <div class="cifra"><b data-c="citas">0</b><span>citas gestionadas</span></div>
+      <div class="cifra"><b data-c="atendidas">0</b><span>consultas atendidas</span></div>
+    </div>
+  </section>
+
+  <section class="seccion wrap" id="funciones">
+    <h2>Todo lo que necesita una clínica</h2>
+    <p class="sub-tit">Una interfaz pensada para la recepción, el consultorio y la farmacia, respaldada por reglas que la base de datos hace cumplir.</p>
+    <div class="funciones">
+      <article class="func revela" style="--c:var(--pri)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><h3>Agenda con calendario semanal</h3><p>Turnos libres calculados por <code>fn_medico_disponible</code>. Clic en un hueco y la cita queda agendada, sin cruces ni dobles reservas.</p></article>
+      <article class="func revela" style="--c:var(--ok)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></div><h3>Atención en una transacción</h3><p>Consulta, fórmula, pago y estado se guardan juntos con <code>sp_atender_cita</code>. Si falta stock, se revierte todo.</p></article>
+      <article class="func revela" style="--c:var(--warn)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M12 12v5M9.5 14.5h5"/></svg></div><h3>Farmacia con inventario vivo</h3><p>El trigger <code>trg_descontar_stock</code> descuenta al recetar y la vista de inventario avisa cuándo reabastecer.</p></article>
+      <article class="func revela" style="--c:var(--vio)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 15v3M11 10v8M15 12v6M19 6v12"/></svg></div><h3>Reportes y paneles</h3><p>Facturación diaria, desempeño por médico y asistencia, listos para exportar a CSV o imprimir.</p></article>
+      <article class="func revela" style="--c:var(--err)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 4 6v6c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Auditoría automática</h3><p><code>trg_auditoria_cita</code> registra cada cambio con el operador que lo hizo, incluso si escriben directo en la BD.</p></article>
+      <article class="func revela" style="--c:var(--acc)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7.5 14h9"/></svg></div><h3>Laboratorio de la BD</h3><p>Demuestre en vivo la doble reserva rechazada, el rollback por stock y qué objeto de PostgreSQL atendió cada clic.</p></article>
+    </div>
+  </section>
+
+  <section class="seccion wrap" id="arquitectura">
+    <h2>Arquitectura</h2>
+    <p class="sub-tit">El navegador solo habla con la API. La API es la única que ve la base de datos, y la lógica programada vive dentro de PostgreSQL.</p>
+    <div class="arq revela">
+      <div class="nodo"><h3>🌐 Cliente</h3><p>Navegador, Swagger o Postman por HTTPS.</p><div class="lista-obj"><span class="chip tbl">landing</span><span class="chip tbl">login</span><span class="chip tbl">panel</span></div></div>
+      <div class="flecha">→</div>
+      <div class="nodo"><h3>⚙️ API · FastAPI</h3><p>Valida datos, controla el acceso por sesión y traduce los errores de la BD.</p><div class="lista-obj"><span class="chip sp">REST</span><span class="chip sp">CRUD</span><span class="chip sp">sesión</span></div></div>
+      <div class="flecha">→</div>
+      <div class="nodo"><h3>🗄️ PostgreSQL</h3><p>Modelo en 3FN con toda la lógica del negocio.</p><div class="lista-obj"><span class="chip fn">3 funciones</span><span class="chip sp">4 procedimientos</span><span class="chip vw">3 vistas</span><span class="chip trg">3 triggers</span></div></div>
+    </div>
+  </section>
+
+  <section class="seccion wrap" id="equipo">
+    <h2>El equipo</h2>
+    <p class="sub-tit">Proyecto final de Bases de Datos · Universidad del Norte · curso 2424.</p>
+    <div class="equipo">
+      <div class="miembro revela"><div class="avatar" style="background:var(--c1)">AP</div><b>Andrés Parejo</b><span>Problema y alcance</span></div>
+      <div class="miembro revela"><div class="avatar" style="background:var(--c2)">VF</div><b>Valeria Flórez</b><span>Modelo de datos</span></div>
+      <div class="miembro revela"><div class="avatar" style="background:var(--c3)">SI</div><b>Sara Ibañez</b><span>Arquitectura y contenedores</span></div>
+      <div class="miembro revela"><div class="avatar" style="background:var(--c4)">VM</div><b>Víctor Mendoza</b><span>Funciones y procedimientos</span></div>
+      <div class="miembro revela"><div class="avatar" style="background:var(--c6)">SM</div><b>Santiago Molina</b><span>Vistas y triggers</span></div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="banda revela">
+      <h2>¿Listo para verlo funcionar?</h2>
+      <p>Entre con la cuenta de demostración o cree la suya en menos de un minuto.</p>
+      <a class="btn btn-grande" href="/login?demo=1">Probar con usuario demo →</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-pie wrap">SIGEC · Sistema Integral de Gestión de Citas · Bases de Datos 2424 · Universidad del Norte</footer>
+
+<script>
+(function () {
+  // tema
+  document.getElementById("btnTema").onclick = function () {
+    var n = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+    document.documentElement.dataset.tema = n; try { localStorage.setItem("sigec-tema", n); } catch (e) {}
+  };
+  // si ya hay sesión, el botón lleva al panel
+  fetch("/auth/yo").then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {
+    if (!u) return;
+    document.getElementById("btnLogin").href = "/app";
+    document.getElementById("txtLogin").textContent = "Ir al panel · " + u.nombre.split(" ")[0];
+    document.getElementById("btnRegistro").style.display = "none";
+  }).catch(function () {});
+  // cifras en vivo
+  function animar(el, fin) {
+    var t0 = performance.now();
+    (function paso(t) { var p = Math.min(1, (t - t0) / 1100); el.textContent = Math.round(fin * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(paso); })(t0);
+  }
+  fetch("/auth/estadisticas").then(function (r) { return r.json(); }).then(function (d) {
+    var obs = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) {
+      document.querySelectorAll("[data-c]").forEach(function (b) { animar(b, d[b.dataset.c] || 0); }); obs.disconnect(); } }); });
+    obs.observe(document.getElementById("cifras"));
+    document.querySelectorAll("[data-n]").forEach(function (b) { b.textContent = d[b.dataset.n]; });
+  }).catch(function () {});
+  // aparición al hacer scroll
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); } }); }, { threshold: .15 });
+  document.querySelectorAll(".revela").forEach(function (e, i) { e.style.transitionDelay = (i % 3) * 90 + "ms"; io.observe(e); });
+})();
+</script>
+</body>
+</html>

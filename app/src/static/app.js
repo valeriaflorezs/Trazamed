@@ -75,7 +75,7 @@ async function api(ruta, opciones = {}) {
   const metodo = (opciones.method || "GET").toUpperCase(), t0 = performance.now();
   let resp, datos = null;
   try {
-    resp = await fetch(ruta, { ...opciones, headers: { "Content-Type": "application/json", "X-Usuario": encodeURIComponent(operador()) }, body: opciones.body ? JSON.stringify(opciones.body) : undefined });
+    resp = await fetch(ruta, { ...opciones, headers: { "Content-Type": "application/json" }, body: opciones.body ? JSON.stringify(opciones.body) : undefined });
     if (resp.status !== 204) datos = await resp.json().catch(() => null);
   } catch (e) { registrar({ metodo, ruta, status: "red", ok: false, ms: 0, objs: "", error: "Sin conexión con la API" }); throw new Error("Sin conexión con la API"); }
   const ms = Math.round(performance.now() - t0);
@@ -85,6 +85,7 @@ async function api(ruta, opciones = {}) {
     msg = Array.isArray(det) ? det.map((e) => `${e.loc?.slice(-1)[0]}: ${e.msg}`).join(" · ") : (det || `Error ${resp.status}`);
   }
   if (!ruta.startsWith("/health")) registrar({ metodo, ruta, status: resp.status, ok: resp.ok, ms, objs: objetosBD(metodo, ruta), error: msg });
+  if (resp.status === 401 && !ruta.startsWith("/auth")) { location.href = "/login?next=" + encodeURIComponent(location.pathname); throw new Error("Sesión vencida"); }
   if (!resp.ok) { const err = new Error(msg); err.status = resp.status; throw err; }
   return datos;
 }
@@ -182,20 +183,16 @@ async function cargarCatalogos() {
 }
 const nombreEsp = (id) => cat.especialidades.find((e) => e.id_especialidad === id)?.nombre || "";
 
-// ------------------------------------------------------------- operador (auditoría)
-const operador = () => { try { return localStorage.getItem("sigec-operador") || ""; } catch { return ""; } };
-function pintarOperador() { const e = $("#operador"); if (e) e.innerHTML = `Operador: <b>${esc(operador() || "sin identificar")}</b> · <a href="#" data-a="operador">cambiar</a>`; }
-function pedirOperador(forzar = false) {
-  if (operador() && !forzar) return pintarOperador();
-  const m = abrirModal({ titulo: "¿Quién opera el sistema?", clase: "pequeno",
-    cuerpo: `<p style="margin-top:0">Su nombre queda en el historial de auditoría de cada cita que cree, cancele o atienda (campo <code>usuario_app</code>).</p>
-      <div class="campo"><label>Nombre del operador</label><input id="opNom" maxlength="60" placeholder="Ej: Valeria Flórez" value="${esc(operador())}"></div>`,
-    pie: `<button class="btn" id="opOk">Continuar</button>` });
-  const guardar = () => { const v = $("#opNom", m).value.trim(); if (v.length < 2) return toast("Escriba su nombre", "error");
-    try { localStorage.setItem("sigec-operador", v); } catch { /* */ } m.cerrar(); pintarOperador(); toast(`Sesión de ${v}`, "info"); };
-  $("#opOk", m).onclick = guardar; $("#opNom", m).onkeydown = (e) => { if (e.key === "Enter") guardar(); };
-  $(".cerrar", m).onclick = () => { if (operador()) m.cerrar(); };
+// ------------------------------------------------------------- sesión (usuario autenticado)
+let YO = null;
+const primerNombre = () => esc((YO?.nombre || "").split(" ")[0]);
+function pintarOperador() {
+  const e = $("#operador"); if (!e || !YO) return;
+  e.innerHTML = `<div class="fila-av" style="gap:9px">${avatar(YO.nombre, YO.id, "sm")}<div style="min-width:0;line-height:1.25"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(YO.nombre)}</b>
+    <span style="opacity:.75">${YO.rol === "ADMIN" ? "Administrador" : "Operador"}${YO.demo ? " · demo" : ""}</span></div></div>
+    <a href="#" data-a="salir" style="display:inline-block;margin-top:8px">Cerrar sesión</a>`;
 }
+async function salir() { try { await fetch("/auth/logout", { method: "POST" }); } catch { /* */ } location.href = "/"; }
 const finDeHoy = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
 const puedeAtender = (c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) <= finDeHoy();
 
@@ -293,7 +290,7 @@ vistas.inicio = async (el) => {
   const saludo = ahora.getHours() < 12 ? "Buenos días" : ahora.getHours() < 19 ? "Buenas tardes" : "Buenas noches";
   const conteo = Object.keys(ESTADOS).map((k) => ({ label: ESTADOS[k], val: citas.filter((c) => c.estado === k).length, color: COL_EST[k] }));
 
-  el.innerHTML = cabecera(`${saludo} 👋`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hoy.length} cita(s) hoy`,
+  el.innerHTML = cabecera(`${saludo}, ${primerNombre()} 👋`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hoy.length} cita(s) hoy`,
     `<button class="btn btn-sec" data-a="csv-citas">${ICONO.desc} Exportar</button><button class="btn" data-a="nueva-cita">${ICONO.mas} Agendar cita</button>`) + `
     <div class="grid g-kpi">
       ${kpi(ICONO.cal, "var(--pri)", proximas.length, "Citas próximas", `${hoy.length} hoy`)}
@@ -852,7 +849,7 @@ const acciones = {
   "editar-esp": (d) => editarEsp(d.id), eliminar: (d) => eliminar(d.rec, d.id, d.nom),
   "csv-citas": async () => descargarCSV("citas", await api("/citas")),
   "csv-citas-vista": () => descargarCSV("citas_filtradas", ultimasCitas.length ? ultimasCitas : []),
-  lab: (d, el) => correrLab(d.id, el), operador: () => pedirOperador(true),
+  lab: (d, el) => correrLab(d.id, el), salir: () => salir(),
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el) return;
@@ -888,6 +885,12 @@ async function verificarBD() {
   catch { $("#punto-bd").className = "punto mal"; $("#texto-bd").textContent = "Sin conexión a la BD"; }
 }
 verificarBD(); setInterval(verificarBD, 30000);
-pintarOperador();
-navegar();
-setTimeout(() => pedirOperador(), 400);
+(async () => {
+  try {
+    const r = await fetch("/auth/yo");
+    if (!r.ok) { location.href = "/login?next=/app"; return; }
+    YO = await r.json();
+  } catch { location.href = "/login?next=/app"; return; }
+  pintarOperador();
+  navegar();
+})();

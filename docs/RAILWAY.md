@@ -9,10 +9,9 @@ El navegador solo habla con la API; la API habla con Postgres por la red privada
 3. En el mismo proyecto: **+ New → Database → Add PostgreSQL**.
 4. En el servicio de la API → **Variables**:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`  (referencia al plugin; usa la red privada)
-   - `APP_PASSWORD` = una clave (activa usuario/contraseña HTTP Basic; usuario por defecto `sigec`)
-   - opcional `APP_USER`
+   - `SECRET_KEY` = cadena aleatoria larga (firma las cookies de sesión; sin ella los usuarios deben volver a entrar en cada reinicio)
 5. **Settings → Networking → Generate Domain** → abrir la URL pública.
-6. En el primer arranque la API detecta que la BD está vacía y ejecuta `sql/01..06` sola (`inicializar_esquema`).
+6. En el primer arranque la API detecta que la BD está vacía y ejecuta `sql/01..06` sola (`inicializar_esquema`) y crea la tabla `usuario` con la cuenta ficticia `demo` / `Demo2026!`.
 
 ## Por qué hay cambios respecto a docker-compose
 | Local (compose) | Railway |
@@ -21,7 +20,7 @@ El navegador solo habla con la API; la API habla con Postgres por la red privada
 | `DB_HOST=db` | `DATABASE_URL` inyectada por el plugin |
 | Puerto fijo 8000 | Railway define `PORT` (el Dockerfile lo respeta) |
 | BD en `America/Bogota` por comando | Cada conexión fija `timezone=America/Bogota` |
-| Sin autenticación | `APP_PASSWORD` protege toda la app (la API tiene DELETE abierto) |
+| Sin autenticación | Landing pública + `/login` con registro; la API exige sesión (cookie firmada con `SECRET_KEY`) y solo ADMIN puede eliminar |
 
 ## Con CLI
 ```

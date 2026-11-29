@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso · SIGEC</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233b82f6'/%3E%3Cstop offset='1' stop-color='%2314b8a6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='white'/%3E%3C/svg%3E">
+  <script>try{var t=localStorage.getItem("sigec-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
+  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/site.css?v=5">
+</head>
+<body class="site">
+<div class="acceso">
+  <aside class="acceso-lado">
+    <a class="volver" href="/"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Volver al inicio</a>
+    <div class="lado-centro">
+      <div class="marca-web"><span class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><b>SIGEC</b></div>
+      <h2>Gestione su clínica con reglas que la base de datos hace cumplir.</h2>
+      <p>Su cuenta personaliza el panel y deja su nombre en el historial de auditoría de cada cita.</p>
+      <ul class="puntos">
+        <li>Agenda con calendario y turnos calculados por PostgreSQL</li>
+        <li>Atención, fórmula y pago en una sola transacción</li>
+        <li>Auditoría automática con el operador de cada cambio</li>
+      </ul>
+    </div>
+  </aside>
+
+  <section class="acceso-form">
+    <button class="icon-btn acceso-tema" id="btnTema" aria-label="Cambiar tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <div class="caja">
+      <h1 id="titulo">Bienvenido de nuevo</h1>
+      <p class="sub-tit" id="subtitulo">Ingrese con su usuario o correo y su contraseña.</p>
+      <div class="tabs" id="tabs"><button class="activo" data-t="ingreso" type="button">Ingresar</button><button data-t="registro" type="button">Crear cuenta</button></div>
+
+      <!-- INGRESO -->
+      <form class="form-col" id="fIngreso" novalidate>
+        <div class="campo"><label for="iUsuario">Usuario o correo</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg>
+            <input id="iUsuario" autocomplete="username" placeholder="su.usuario" required></div></div>
+        <div class="campo"><label for="iClave">Contraseña</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <input id="iClave" type="password" autocomplete="current-password" placeholder="••••••••" required>
+            <button class="ojo" type="button" data-ojo="iClave" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+        <div class="fila-opc"><label><input type="checkbox" id="iRecordar"> Mantener sesión 30 días</label></div>
+        <div class="error-caja" id="eIngreso" role="alert"></div>
+        <button class="btn btn-envio" type="submit" id="bIngreso">Iniciar sesión</button>
+      </form>
+
+      <!-- REGISTRO -->
+      <form class="form-col oculto" id="fRegistro" novalidate>
+        <div class="campo"><label for="rNombre">Nombre completo</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg>
+            <input id="rNombre" autocomplete="name" placeholder="Ej: Laura Gómez" maxlength="80" required></div></div>
+        <div class="campo"><label for="rUsuario">Nombre de usuario</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z"/></svg>
+            <input id="rUsuario" autocomplete="username" placeholder="laura.gomez" maxlength="30" required></div>
+          <small class="sub">3 a 30 caracteres: minúsculas, números, punto o guion bajo.</small></div>
+        <div class="campo"><label for="rEmail">Correo electrónico</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="rEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" maxlength="120" required></div></div>
+        <div class="campo"><label for="rClave">Contraseña</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <input id="rClave" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" maxlength="72" required>
+            <button class="ojo" type="button" data-ojo="rClave" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+          <div class="fuerza" id="fuerza"><i></i><i></i><i></i><i></i></div><div class="fuerza-txt" id="fuerzaTxt">Use letras, números y símbolos.</div></div>
+        <div class="campo"><label for="rClave2">Repetir contraseña</label>
+          <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <input id="rClave2" type="password" autocomplete="new-password" placeholder="Repita la contraseña" maxlength="72" required></div></div>
+        <div class="error-caja" id="eRegistro" role="alert"></div>
+        <button class="btn btn-envio" type="submit" id="bRegistro">Crear mi cuenta</button>
+      </form>
+
+      <div class="demo-caja" id="demoCaja">
+        <b>🧪 Cuenta de demostración (ficticia)</b>
+        <div class="sub" style="font-size:13.5px">Usuario <code>demo</code> · Contraseña <code>Demo2026!</code><br>Perfil administrador, con datos de prueba.</div>
+        <button class="btn btn-sec" type="button" id="usarDemo">Entrar con la cuenta demo</button>
+      </div>
+      <p class="nota-pie">Las cuentas nuevas son de tipo <b>Operador</b>. Solo los administradores pueden eliminar registros.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var params = new URLSearchParams(location.search);
+  var next = params.get("next") || "/app";
+  if (next.charAt(0) !== "/" || next.charAt(1) === "/" || next.indexOf("\\") >= 0) next = "/app"; // solo rutas internas
+
+  $("#btnTema").onclick = function () {
+    var n = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+    document.documentElement.dataset.tema = n; try { localStorage.setItem("sigec-tema", n); } catch (e) {}
+  };
+
+  // pestañas
+  function pestana(t) {
+    var reg = t === "registro";
+    $("#fIngreso").classList.toggle("oculto", reg); $("#fRegistro").classList.toggle("oculto", !reg);
+    document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("activo", b.dataset.t === t); });
+    $("#titulo").textContent = reg ? "Cree su cuenta" : "Bienvenido de nuevo";
+    $("#subtitulo").textContent = reg ? "Complete sus datos para tener un acceso personalizado." : "Ingrese con su usuario o correo y su contraseña.";
+    $("#demoCaja").classList.toggle("oculto", reg);
+    history.replaceState(null, "", reg ? "?tab=registro" + (params.get("next") ? "&next=" + encodeURIComponent(next) : "") : location.pathname + (params.get("next") ? "?next=" + encodeURIComponent(next) : ""));
+  }
+  document.querySelectorAll("#tabs button").forEach(function (b) { b.onclick = function () { pestana(b.dataset.t); }; });
+  if (params.get("tab") === "registro") pestana("registro");
+
+  // mostrar/ocultar contraseña
+  document.querySelectorAll("[data-ojo]").forEach(function (b) {
+    b.onclick = function () { var i = document.getElementById(b.dataset.ojo); i.type = i.type === "password" ? "text" : "password"; };
+  });
+
+  // medidor de fortaleza
+  $("#rClave").oninput = function () {
+    var v = this.value, p = 0;
+    if (v.length >= 8) p++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) p++; if (/\d/.test(v)) p++; if (/[^A-Za-z0-9]/.test(v) || v.length >= 14) p++;
+    var col = ["var(--err)", "var(--warn)", "#84cc16", "var(--ok)"], txt = ["Muy débil", "Débil", "Buena", "Muy segura"];
+    document.querySelectorAll("#fuerza i").forEach(function (e, i) { e.style.background = i < p ? col[p - 1] : ""; });
+    $("#fuerzaTxt").textContent = v ? txt[Math.max(0, p - 1)] : "Use letras, números y símbolos.";
+  };
+
+  function mostrarError(id, msg) { var e = $(id); e.textContent = msg; e.classList.remove("ver"); void e.offsetWidth; e.classList.add("ver"); }
+  function ocupado(btn, on, texto) { btn.disabled = on; btn.innerHTML = on ? '<span class="spin"></span>' : texto; }
+  function msg(d, status) {
+    var det = d && (d.detail || d.detalle); if (Array.isArray(det)) return det.map(function (e) { return e.msg.replace(/^String should/, "El campo debe").replace(/^Value error, /, ""); }).join(" · ");
+    return det || ("Error " + status);
+  }
+  function enviar(url, cuerpo) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok) throw new Error(msg(d, r.status)); return d; }); });
+  }
+
+  $("#fIngreso").onsubmit = function (e) {
+    e.preventDefault(); var u = $("#iUsuario").value.trim(), c = $("#iClave").value;
+    if (!u || !c) return mostrarError("#eIngreso", "Escriba su usuario y su contraseña.");
+    ocupado($("#bIngreso"), true);
+    enviar("/auth/login", { usuario: u, clave: c, recordar: $("#iRecordar").checked })
+      .then(function () { location.href = next; })
+      .catch(function (er) { ocupado($("#bIngreso"), false, "Iniciar sesión"); mostrarError("#eIngreso", er.message); });
+  };
+
+  $("#fRegistro").onsubmit = function (e) {
+    e.preventDefault();
+    var n = $("#rNombre").value.trim(), u = $("#rUsuario").value.trim().toLowerCase(), m = $("#rEmail").value.trim(), c = $("#rClave").value;
+    if (n.length < 2) return mostrarError("#eRegistro", "Escriba su nombre completo.");
+    if (!/^[a-z0-9_.]{3,30}$/.test(u)) return mostrarError("#eRegistro", "El usuario debe tener 3 a 30 caracteres: minúsculas, números, punto o guion bajo.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(m)) return mostrarError("#eRegistro", "Escriba un correo válido.");
+    if (c.length < 8) return mostrarError("#eRegistro", "La contraseña debe tener al menos 8 caracteres.");
+    if (c !== $("#rClave2").value) return mostrarError("#eRegistro", "Las contraseñas no coinciden.");
+    ocupado($("#bRegistro"), true);
+    enviar("/auth/registro", { nombre: n, usuario: u, email: m, clave: c })
+      .then(function () { location.href = next; })
+      .catch(function (er) { ocupado($("#bRegistro"), false, "Crear mi cuenta"); mostrarError("#eRegistro", er.message); });
+  };
+
+  $("#usarDemo").onclick = function () { $("#iUsuario").value = "demo"; $("#iClave").value = "Demo2026!"; $("#fIngreso").requestSubmit(); };
+  if (params.get("demo")) { $("#iUsuario").value = "demo"; $("#iClave").value = "Demo2026!"; $("#demoCaja").classList.add("resalta"); $("#bIngreso").focus(); }
+  else $("#iUsuario").focus();
+})();
+</script>
+</body>
+</html>
