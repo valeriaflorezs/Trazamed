@@ -15,14 +15,14 @@
   --card: #ffffff; --card-2: #f8fafc;
   --txt: #0f172a; --txt-2: #475569; --txt-3: #94a3b8;
   --line: #e2e8f0;
-  --pri: #6366f1; --pri-2: #4f46e5; --pri-soft: #eef2ff;
+  --pri: #3b82f6; --pri-2: #2563eb; --pri-soft: #eff6ff;
   --acc: #7c3aed;
   --ok: #10b981; --ok-soft: #dcfce7;
   --warn: #f59e0b; --warn-soft: #fef3c7;
   --err: #ef4444; --err-soft: #fee2e2;
   --noasis: #64748b;
   --vio: #7c3aed; --vio-soft: #f3e8ff;
-  --side-1: #0f172a; --side-2: #1e1b4b;
+  --side-1: #0f172a; --side-2: #0f2a63;
   --shadow: 0 1px 2px rgba(15,23,42,.05), 0 8px 24px rgba(15,23,42,.06);
   --shadow-lg: 0 24px 60px rgba(15,23,42,.28);
   --r: 14px;
@@ -32,21 +32,21 @@
   --blur: blur(22px) saturate(1.7);
   --font: "Plus Jakarta Sans", Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --mono: "JetBrains Mono", var(--mono);
-  --c1: #6366f1; --c2: #0ea5e9; --c3: #7c3aed; --c4: #f59e0b; --c5: #ef4444; --c6: #10b981; --c7: #db2777; --c8: #14b8a6;
+  --c1: #3b82f6; --c2: #10b981; --c3: #7c3aed; --c4: #0ea5e9; --c5: #ef4444; --c6: #059669; --c7: #a855f7; --c8: #2563eb;
 }
 :root[data-tema="oscuro"] {
   --bg: #0b1020; --bg-2: #111a30;
   --card: #111827; --card-2: #162036;
   --txt: #e2e8f0; --txt-2: #a3b1c6; --txt-3: #6b7a93;
   --line: #1e2a44;
-  --pri: #818cf8; --pri-2: #a5b4fc; --pri-soft: #1e2250;
+  --pri: #60a5fa; --pri-2: #93c5fd; --pri-soft: #12284f;
   --acc: #a78bfa;
   --ok: #34d399; --ok-soft: #0f3326;
   --warn: #fbbf24; --warn-soft: #3a2d0c;
   --err: #f87171; --err-soft: #3d1a1d;
   --noasis: #94a3b8;
   --vio: #a78bfa; --vio-soft: #2a1f4d;
-  --side-1: #070b16; --side-2: #14123a;
+  --side-1: #070b16; --side-2: #0c1a3a;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
   --shadow-lg: 0 24px 60px rgba(0,0,0,.6);
   --glass: rgba(22,30,58,.52); --glass-2: rgba(255,255,255,.06); --glass-strong: rgba(18,26,50,.88);
@@ -78,8 +78,8 @@ b { font-weight: 650; }
 .marca { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--txt); flex-shrink: 0; }
 .marca-logo {
   width: 40px; height: 40px; border-radius: 13px; flex-shrink: 0;
-  background: linear-gradient(135deg, #6366f1, #7c3aed); display: grid; place-items: center;
-  box-shadow: 0 6px 18px rgba(99,102,241,.5), inset 0 1px 0 rgba(255,255,255,.4);
+  background: linear-gradient(135deg, #3b82f6, #7c3aed); display: grid; place-items: center;
+  box-shadow: 0 6px 18px rgba(59,130,246,.5), inset 0 1px 0 rgba(255,255,255,.4);
 }
 .marca-logo svg { width: 22px; height: 22px; }
 .marca-txt { display: flex; flex-direction: column; line-height: 1.15; }
@@ -330,12 +330,12 @@ input[type=checkbox] { width: auto; }
 .log { padding: 8px 0; border-bottom: 1px solid #16253f; animation: entra .25s; }
 .log .l1 { display: flex; gap: 8px; align-items: center; font-family: var(--mono); }
 .met { font-weight: 800; font-size: 10.5px; padding: 1px 6px; border-radius: 5px; }
-.met.GET { background: #12332a; color: #34d399; } .met.POST { background: #17284a; color: #7aa2ff; }
+.met.GET { background: #12332a; color: #34d399; } .met.POST { background: #12284f; color: #7aa2ff; }
 .met.PUT, .met.PATCH { background: #3a2d10; color: #fbbf24; } .met.DELETE { background: #3d1a1d; color: #f87171; }
 .st-ok { color: #34d399; } .st-err { color: #f87171; }
 .log .ms { margin-left: auto; color: #6b7f99; }
 .log-err { color: #fca5a5; margin-top: 3px; }
-#dock .chip.fn { background: #271f47; color: #c4b5fd; } #dock .chip.sp { background: #17284a; color: #93b4ff; }
+#dock .chip.fn { background: #271f47; color: #c4b5fd; } #dock .chip.sp { background: #12284f; color: #93b4ff; }
 #dock .chip.vw { background: #12332a; color: #6ee7b7; } #dock .chip.trg { background: #3a2d10; color: #fcd34d; } #dock .chip.tbl { background: #16253f; color: #9db0c8; }
 .fab-log { position: fixed; right: 18px; bottom: 18px; z-index: 55; }
 
@@ -413,7 +413,7 @@ h1, h2, h3 { font-weight: 750; letter-spacing: -.02em; }
    ===================================================================== */
 body {
   background:
-    radial-gradient(900px 620px at 6% -8%, rgba(99,102,241,.30), transparent 60%),
+    radial-gradient(900px 620px at 6% -8%, rgba(59,130,246,.30), transparent 60%),
     radial-gradient(780px 560px at 100% 2%, rgba(56,189,248,.26), transparent 56%),
     radial-gradient(900px 700px at 55% 112%, rgba(168,85,247,.22), transparent 62%),
     var(--bg);
@@ -421,7 +421,7 @@ body {
 }
 :root[data-tema="oscuro"] body {
   background:
-    radial-gradient(900px 620px at 6% -8%, rgba(99,102,241,.30), transparent 60%),
+    radial-gradient(900px 620px at 6% -8%, rgba(59,130,246,.30), transparent 60%),
     radial-gradient(780px 560px at 100% 2%, rgba(14,165,233,.18), transparent 56%),
     radial-gradient(900px 700px at 55% 112%, rgba(124,58,237,.26), transparent 62%),
     var(--bg);

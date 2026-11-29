@@ -7,17 +7,24 @@
   <title>Trazamed · Trazabilidad clínica</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=11">
-  <link rel="stylesheet" href="/static/estilo.css?v=11">
+  <link rel="stylesheet" href="/static/styles.css?v=14">
+  <link rel="stylesheet" href="/static/estilo.css?v=14">
 </head>
 <body class="panel">
 <div class="app">
   <header class="topnav">
     <div class="topnav-in">
-      <a class="marca" href="/" title="Ir al inicio de Trazamed">
-        <span class="marca-logo"><img src="/static/img/trazamed-icono.svg" alt="" width="40" height="40"></span>
-        <span class="marca-txt"><span class="marca-nombre">Trazamed</span><span class="marca-sub">Trazabilidad clínica</span></span>
-      </a>
+      <a class="marca" href="/" title="Ir al inicio de Trazamed" aria-label="Trazamed"><svg class="wm wm-nav" viewBox="0 0 680 135" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
+  <defs>
+    <linearGradient id="agN" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#4F46E5"/><stop offset="52%" stop-color="#6366F1"/><stop offset="100%" stop-color="#10B981"/></linearGradient>
+    <linearGradient id="cgN" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6366F1"/><stop offset="100%" stop-color="#818CF8"/></linearGradient>
+  </defs>
+  <rect x="44" y="34" width="17" height="17" rx="2" fill="var(--txt)"/>
+  <path d="M44 74 H61 V102 C61 108 64 111 71 111 H78 V125 H68 C52 125 44 117 44 102 Z" fill="var(--txt)"/>
+  <path d="M 18 62.5 L 34 49 L 34 56.5 L 84 56.5 L 84 49 L 100 62.5 L 84 76 L 84 68.5 L 34 68.5 L 34 76 Z" fill="url(#agN)"/>
+  <text x="96" y="125" style="font-family:var(--font);font-weight:800;font-size:96px;letter-spacing:-0.035em"><tspan fill="var(--txt)">raza</tspan><tspan fill="#6366F1">med</tspan></text>
+  <g transform="translate(614, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgN)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
+</svg></a>
 
       <nav class="menu" id="sidebar" aria-label="Navegación principal">
         <span id="menu" class="menu-lista">
@@ -56,7 +63,7 @@
 <div id="modales"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div id="tip"></div>
-<script src="/static/iconos.js?v=11"></script>
-<script src="/static/app.js?v=11"></script>
+<script src="/static/iconos.js?v=14"></script>
+<script src="/static/app.js?v=14"></script>
 </body>
 </html>

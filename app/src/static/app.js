@@ -467,7 +467,7 @@ async function nuevaCita(pre = {}) {
 
 function imprimirComprobante(c, consulta) {
   const w = window.open("", "_blank", "width=720,height=900"); if (!w) return toast("El navegador bloqueó la ventana emergente", "info");
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Atención cita #${c.id_cita}</title><style>body{font:14px Segoe UI,Arial;margin:36px;color:#111}h1{margin:0;color:#4f46e5}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 10px;text-align:left}.k{color:#666;font-size:12px;text-transform:uppercase}hr{border:0;border-top:2px solid #4f46e5;margin:12px 0 20px}</style>
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Atención cita #${c.id_cita}</title><style>body{font:14px Segoe UI,Arial;margin:36px;color:#111}h1{margin:0;color:#2563eb}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 10px;text-align:left}.k{color:#666;font-size:12px;text-transform:uppercase}hr{border:0;border-top:2px solid #2563eb;margin:12px 0 20px}</style>
     <h1>Trazamed · Comprobante de atención</h1><div>Clínica · Cita #${c.id_cita} · ${fechaHora(c.fecha_hora)}</div><hr>
     <table><tr><td><div class="k">Paciente</div>${esc(c.paciente)} (${c.edad_paciente} años)<br>${esc(c.documento_paciente)}</td><td><div class="k">Médico</div>${esc(c.medico)}<br>${esc(c.especialidad)}</td></tr>
     <tr><td><div class="k">Valor consulta</div>${dinero(c.valor_pagado ?? c.valor_consulta)}</td><td><div class="k">Método de pago</div>${esc(c.metodo_pago || "—")}</td></tr></table>
