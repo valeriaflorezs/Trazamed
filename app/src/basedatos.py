@@ -6,7 +6,9 @@ Seguridad de la consola (defensa en capas):
   2. Se ejecuta dentro de una transacción READ ONLY (PostgreSQL rechaza cualquier
      escritura, aunque venga dentro de un CTE o de una función) y siempre termina en ROLLBACK.
   3. Tope de tiempo (statement_timeout) y de filas devueltas.
-  4. Lista de bloqueo: la tabla `usuario` (hashes de contraseña), catálogos de roles,
+  4. Rol de PostgreSQL sin privilegios (`trazamed_lectura`): solo SELECT sobre las tablas del negocio, sin acceso a
+     `usuario` y sin ser superusuario. Es la barrera real; la lista de bloqueo (5) solo mejora los mensajes.
+  5. Lista de bloqueo: la tabla `usuario` (hashes de contraseña), catálogos de roles,
      lectura de archivos del servidor y funciones que ejecutan SQL dinámico.
 """
 import re
@@ -14,6 +16,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
+import logging
 import psycopg
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
@@ -24,6 +27,8 @@ from .db import consultar, pool
 
 router = APIRouter(prefix="/bd", tags=["Base de datos"])
 
+ROL = "trazamed_lectura"
+ROL_OK = False
 MAX_FILAS = 500
 TIMEOUT = "8s"
 PERMITIDAS = {"select", "with", "explain", "show", "values", "table"}
@@ -34,6 +39,34 @@ BLOQUEO = re.compile(
     r"|\w*_to_xml\w*|xpath\w*|current_setting)\b",
     re.I,
 )
+
+
+def asegurar_rol_lectura() -> None:
+    """Crea (o actualiza) el rol de solo lectura con el que corre la consola SQL. Se ejecuta en cada arranque."""
+    global ROL_OK
+    log = logging.getLogger("uvicorn")
+    try:
+        with pool.connection() as conn:
+            conn.execute(
+                f"""DO $$ BEGIN
+                      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROL}') THEN
+                        CREATE ROLE {ROL} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT;
+                      END IF;
+                    END $$"""
+            )
+            conn.execute(f"GRANT {ROL} TO CURRENT_USER")
+            conn.execute(f"GRANT USAGE ON SCHEMA public TO {ROL}")
+            conn.execute(f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {ROL}")
+            conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {ROL}")
+            conn.execute("REVOKE ALL ON TABLE usuario FROM " + ROL)
+            conn.execute(f"SET LOCAL ROLE {ROL}")  # comprobación: la sesión puede asumir el rol
+            if conn.execute("SELECT has_table_privilege(current_user, 'usuario', 'SELECT') AS p").fetchone()["p"]:
+                raise RuntimeError("el rol de lectura todavía puede leer la tabla usuario")
+        ROL_OK = True
+        log.info("Trazamed BD: consola SQL con el rol sin privilegios «%s»", ROL)
+    except Exception as e:  # sin el rol, la consola sigue protegida por READ ONLY y la lista de bloqueo
+        ROL_OK = False
+        log.warning("Trazamed BD: no se pudo preparar el rol de lectura (%s). La consola usa solo READ ONLY + lista de bloqueo.", e)
 
 
 def _sin_ruido(sql: str) -> str:
@@ -82,6 +115,8 @@ def consulta(datos: Consulta):
     try:
         with pool.connection() as conn:
             conn.execute("SET TRANSACTION READ ONLY")
+            if ROL_OK:
+                conn.execute(f"SET LOCAL ROLE {ROL}")
             conn.execute(f"SET LOCAL statement_timeout = '{TIMEOUT}'")
             cur = conn.cursor(row_factory=tuple_row)
             try:

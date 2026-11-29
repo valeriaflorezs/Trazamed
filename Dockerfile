@@ -8,5 +8,7 @@ COPY app/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app/src/ ./src/
 COPY sql/ ./sql/
+RUN useradd --system --no-create-home --uid 10001 trazamed
+USER trazamed
 # Railway inyecta PORT; en local cae a 8000.
 CMD ["sh", "-c", "uvicorn src.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

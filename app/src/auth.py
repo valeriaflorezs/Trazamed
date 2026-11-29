@@ -26,10 +26,14 @@ log = logging.getLogger("uvicorn")
 COOKIE = "trazamed_sesion"
 SECRET = (os.getenv("SECRET_KEY") or "").encode()
 if not SECRET:
-    SECRET = secrets.token_bytes(32)
-    log.warning("SECRET_KEY no definida: las sesiones se invalidan al reiniciar. Defínala en producción.")
+    # Sin SECRET_KEY se deriva una clave estable de las credenciales de la BD (secretas y distintas en cada
+    # despliegue): las sesiones sobreviven a los reinicios y nadie puede firmarlas sin conocer esa conexión.
+    _base = os.getenv("DATABASE_URL") or os.getenv("DB_PASSWORD") or ""
+    SECRET = hashlib.sha256(b"trazamed-sesion|" + _base.encode()).digest() if _base else secrets.token_bytes(32)
+    log.warning("SECRET_KEY no definida: se usa una clave derivada de la conexión a la BD. Defina SECRET_KEY en producción.")
 
-ITER = 200_000
+REGISTRO_ABIERTO = (os.getenv("REGISTRO_ABIERTO", "true").strip().lower() not in ("0", "false", "no"))
+ITER = 600_000  # OWASP 2023 para PBKDF2-HMAC-SHA256; los hashes antiguos (200k) se actualizan al iniciar sesión
 DEMO_USUARIO, DEMO_CLAVE = "demo", "Demo2026!"
 SESION_CORTA, SESION_LARGA = 8 * 3600, 30 * 24 * 3600
 
@@ -92,6 +96,9 @@ _intentos: dict[str, list[float]] = {}
 
 def _limitar(clave: str, maximo: int, ventana: int) -> None:
     ahora = time.time()
+    if len(_intentos) > 5000:  # evita que el diccionario crezca sin límite
+        for k in [k for k, v in _intentos.items() if not v or ahora - v[-1] > 3600]:
+            _intentos.pop(k, None)
     lista = [t for t in _intentos.get(clave, []) if ahora - t < ventana]
     if len(lista) >= maximo:
         raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
@@ -100,7 +107,12 @@ def _limitar(clave: str, maximo: int, ventana: int) -> None:
 
 
 def _ip(request: Request) -> str:
-    return request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
+    # El proxy de la nube AÑADE la IP real al final de X-Forwarded-For; lo que viene antes lo escribe el cliente
+    # y se puede falsificar (usarlo permitía saltarse el límite de intentos).
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[-1].strip()
+    return request.client.host if request.client else "?"
 
 
 # ------------------------------------------------------------------ modelos
@@ -148,6 +160,8 @@ def asegurar_usuarios() -> None:
 # ------------------------------------------------------------------ endpoints
 @router.post("/registro", status_code=201, summary="Crear cuenta (rol OPERADOR)")
 def registro(datos: Registro, request: Request, response: Response):
+    if not REGISTRO_ABIERTO:
+        raise HTTPException(403, "El registro de cuentas nuevas está deshabilitado. Solicite acceso al administrador.")
     _limitar("reg:" + _ip(request), 10, 3600)
     if consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (datos.usuario,)):
         raise HTTPException(409, "Ese nombre de usuario ya está en uso")
@@ -165,11 +179,14 @@ def registro(datos: Registro, request: Request, response: Response):
 def login(datos: Ingreso, request: Request, response: Response):
     nombre = datos.usuario.strip().lower()
     _limitar(f"login:{_ip(request)}:{nombre}", 6, 300)
+    _limitar(f"login-usuario:{nombre}", 40, 900)  # tope global por cuenta (ataques distribuidos)
     u = consultar_uno("SELECT * FROM usuario WHERE usuario = %s OR lower(email) = %s", (nombre, nombre))
     ok = verificar(datos.clave, u["clave_hash"] if u else HASH_FALSO)
     if not (u and ok):
         raise HTTPException(401, "Usuario o contraseña incorrectos")
     ejecutar("UPDATE usuario SET ultimo_ingreso = now() WHERE id_usuario = %s", (u["id_usuario"],))
+    if f"${ITER}$" not in u["clave_hash"]:  # hash con menos iteraciones: se actualiza con la clave que acaba de validarse
+        ejecutar("UPDATE usuario SET clave_hash = %s WHERE id_usuario = %s", (hashear(datos.clave), u["id_usuario"]))
     _intentos.pop(f"login:{_ip(request)}:{nombre}", None)
     return _abrir_sesion(request, response, u, datos.recordar)
 
