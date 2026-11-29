@@ -1,5 +1,5 @@
 -- =====================================================================
--- SIGEC - 07_usuarios.sql : cuentas de acceso a la aplicación
+-- Trazamed - 07_usuarios.sql : cuentas de acceso a la aplicación
 -- Tabla de soporte (no forma parte del modelo clínico de 10 tablas).
 -- Es idempotente: la API la ejecuta en cada arranque, así también se
 -- crea en bases ya existentes. La contraseña nunca se guarda en claro:

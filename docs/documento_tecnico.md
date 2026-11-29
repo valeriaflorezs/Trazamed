@@ -1,4 +1,4 @@
-# SIGEC: Sistema Integral de Gestión de Citas
+# Trazamed: Sistema Integral de Gestión de Citas
 **Proyecto final, Bases de Datos (curso 2424), Universidad del Norte**
 Integrantes: Andrés Parejo, Valeria Flórez, Sara Ibañez, Víctor Mendoza y Santiago Molina
 
@@ -13,7 +13,7 @@ coincide con lo recetado y ninguna trazabilidad sobre cancelaciones o cambios.
 Además, la gerencia no sabe cuántos pacientes faltan a sus citas ni cuánto factura
 cada médico.
 
-**SIGEC** centraliza pacientes, médicos, horarios, citas, consultas, fórmulas,
+**Trazamed** centraliza pacientes, médicos, horarios, citas, consultas, fórmulas,
 inventario y pagos. Las reglas críticas se implementan **dentro del motor de base
 de datos**, así se cumplen siempre, sin importar qué aplicación escriba en las tablas.
 

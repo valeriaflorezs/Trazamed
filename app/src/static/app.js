@@ -1,5 +1,5 @@
 /* =====================================================================
-   SIGEC · interfaz web (JavaScript puro, sin dependencias ni build)
+   Trazamed · interfaz web (JavaScript puro, sin dependencias ni build)
    Consume la API REST del mismo contenedor.
    Extras: tema claro/oscuro, paleta Ctrl+K, calendario semanal, gráficos SVG,
    registro en vivo de los objetos PostgreSQL que ejecuta cada acción y
@@ -14,7 +14,7 @@ const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "o
 const DIAS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const DIAS_C = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const ESTADOS = { PROGRAMADA: "Programada", ATENDIDA: "Atendida", CANCELADA: "Cancelada", NO_ASISTIO: "No asistió" };
-const COL_EST = { PROGRAMADA: "var(--pri)", ATENDIDA: "var(--ok)", CANCELADA: "#94a3b8", NO_ASISTIO: "var(--err)" };
+const COL_EST = { PROGRAMADA: "var(--pri)", ATENDIDA: "var(--ok)", CANCELADA: "var(--err)", NO_ASISTIO: "var(--noasis)" };
 const COLORES = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)", "var(--c8)"];
 
 const dinero = (v) => "$ " + Number(v || 0).toLocaleString("es-CO", { maximumFractionDigits: 0 });
@@ -212,7 +212,7 @@ function barrasApiladas(serie) {
   const W = 760, H = 230, ml = 30, mb = 26, mt = 10, n = serie.length, cw = (W - ml) / n, bw = Math.max(6, cw * .62);
   const max = Math.max(3, ...serie.map((s) => s.total)), esc_ = (H - mb - mt) / max;
   const hoyIso = iso(new Date());
-  const colores = [["atendidas", "var(--ok)", "Atendidas"], ["programadas", "var(--pri)", "Programadas"], ["canceladas", "#94a3b8", "Canceladas"], ["inasistencias", "var(--err)", "No asistió"]];
+  const colores = [["atendidas", "var(--ok)", "Atendidas"], ["programadas", "var(--pri)", "Programadas"], ["canceladas", "var(--err)", "Canceladas"], ["inasistencias", "var(--noasis)", "No asistió"]];
   let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Citas por día">`;
   for (let i = 0; i <= 3; i++) { const v = Math.round((max * i) / 3), y = H - mb - v * esc_; svg += `<line class="eje" x1="${ml}" x2="${W}" y1="${y}" y2="${y}" stroke-dasharray="3 4"/><text x="${ml - 6}" y="${y + 3}" text-anchor="end">${v}</text>`; }
   serie.forEach((s, i) => {
@@ -297,7 +297,7 @@ vistas.inicio = async (el) => {
       ${kpi(ICONO.ok, "var(--ok)", atendidas, "Citas atendidas", `${tasaAsis}% de asistencia`)}
       ${kpi(ICONO.user, "var(--acc)", cat.pacientes.length, "Pacientes", `${cat.medicos.filter((m) => m.activo).length} médicos activos`)}
       ${kpi(ICONO.plata, "var(--warn)", ingresos, "Total facturado", "", "dinero")}
-      ${kpi(ICONO.alerta, bajos.length ? "var(--err)" : "var(--ok)", bajos.length, "Stock bajo", bajos.length ? "reabastecer farmacia" : "inventario saludable")}
+      ${kpi(ICONO.alerta, bajos.length ? "var(--warn)" : "var(--ok)", bajos.length, "Stock bajo", bajos.length ? "reabastecer farmacia" : "inventario saludable")}
     </div>
     <div class="grid g-2">
       <div class="card"><div class="card-cab"><h2>Citas por día · últimas 2 semanas y próximas 2</h2></div>${barrasApiladas(serie)}</div>
@@ -311,7 +311,7 @@ vistas.inicio = async (el) => {
       <div class="card"><h2>Facturación por especialidad</h2>${barrasH(ocup.por_especialidad.map((e) => ({ label: e.especialidad, val: e.facturado })))}
         <h2 style="margin-top:22px">Método de pago</h2>${barrasH(ocup.por_metodo.map((e) => ({ label: e.metodo, val: e.total })), dineroC, "verde")}</div>
       <div class="card"><h2>Médicos · facturación</h2>${barrasH(resumen.map((r) => ({ label: r.medico.split(" ").slice(0, 1) + " " + r.medico.split(" ").slice(-2, -1), val: r.total_facturado })), dineroC)}
-        ${bajos.length ? `<div class="nota" style="background:var(--err-soft);color:var(--err)"><b>⚠ Reabastecer:</b> ${bajos.map((b) => `${esc(b.nombre)} (${b.stock})`).join(", ")}</div>` : ""}</div>
+        ${bajos.length ? `<div class="nota" style="background:var(--warn-soft);color:var(--warn)"><b>⚠ Reabastecer:</b> ${bajos.map((b) => `${esc(b.nombre)} (${b.stock})`).join(", ")}</div>` : ""}</div>
     </div>`;
 };
 
@@ -403,7 +403,7 @@ async function pintarCalendario(el) {
       <div class="campo" style="min-width:260px"><label>Médico</label><select id="calMed">${cat.medicos.filter((m) => m.activo).map((m) => `<option value="${m.id_medico}" ${String(m.id_medico) === ec.calMedico ? "selected" : ""}>${esc(nombreCompleto(m))} · ${esc(nombreEsp(m.id_especialidad))}</option>`).join("")}</select></div></div>
     <div class="cal"><div></div>${cols.map((c) => `<div class="cal-cab ${mismoDia(c.dia, ahora) ? "hoy" : ""}"><small>${DIAS_C[(c.dia.getDay() + 6) % 7]}</small>${c.dia.getDate()}</div>`).join("")}
       <div>${[...Array(filas)].map((_, f) => `<div class="cal-hora">${f % 2 === 0 ? `${String(H0 + f / 2).padStart(2, "0")}:00` : ""}</div>`).join("")}</div>${cols.map((c) => c.html).join("")}</div>
-    <div class="leyenda"><span><i style="background:var(--pri)"></i>Programada</span><span><i style="background:var(--ok)"></i>Atendida</span><span><i style="background:var(--err)"></i>No asistió</span><span><i style="background:#94a3b8"></i>Cancelada</span>
+    <div class="leyenda"><span><i style="background:var(--pri)"></i>Programada</span><span><i style="background:var(--ok)"></i>Atendida</span><span><i style="background:var(--noasis)"></i>No asistió</span><span><i style="background:var(--err)"></i>Cancelada</span>
       <span>· Haga clic en un horario libre para agendar con ${esc(med ? nombreCompleto(med) : "el médico")}</span></div></div>`;
   $("#prev").onclick = () => { ec.semana--; recargar(); }; $("#sig").onclick = () => { ec.semana++; recargar(); }; $("#hoy").onclick = () => { ec.semana = 0; recargar(); };
   $("#calMed").onchange = (e) => { ec.calMedico = e.target.value; recargar(); };
@@ -455,8 +455,8 @@ async function nuevaCita(pre = {}) {
 
 function imprimirComprobante(c, consulta) {
   const w = window.open("", "_blank", "width=720,height=900"); if (!w) return toast("El navegador bloqueó la ventana emergente", "info");
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Atención cita #${c.id_cita}</title><style>body{font:14px Segoe UI,Arial;margin:36px;color:#111}h1{margin:0;color:#1d4ed8}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 10px;text-align:left}.k{color:#666;font-size:12px;text-transform:uppercase}hr{border:0;border-top:2px solid #1d4ed8;margin:12px 0 20px}</style>
-    <h1>SIGEC · Comprobante de atención</h1><div>Clínica · Cita #${c.id_cita} · ${fechaHora(c.fecha_hora)}</div><hr>
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Atención cita #${c.id_cita}</title><style>body{font:14px Segoe UI,Arial;margin:36px;color:#111}h1{margin:0;color:#4f46e5}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 10px;text-align:left}.k{color:#666;font-size:12px;text-transform:uppercase}hr{border:0;border-top:2px solid #4f46e5;margin:12px 0 20px}</style>
+    <h1>Trazamed · Comprobante de atención</h1><div>Clínica · Cita #${c.id_cita} · ${fechaHora(c.fecha_hora)}</div><hr>
     <table><tr><td><div class="k">Paciente</div>${esc(c.paciente)} (${c.edad_paciente} años)<br>${esc(c.documento_paciente)}</td><td><div class="k">Médico</div>${esc(c.medico)}<br>${esc(c.especialidad)}</td></tr>
     <tr><td><div class="k">Valor consulta</div>${dinero(c.valor_pagado ?? c.valor_consulta)}</td><td><div class="k">Método de pago</div>${esc(c.metodo_pago || "—")}</td></tr></table>
     ${consulta ? `<div class="k">Diagnóstico</div><p>${esc(consulta.consulta.diagnostico)}</p>${consulta.consulta.observaciones ? `<div class="k">Observaciones</div><p>${esc(consulta.consulta.observaciones)}</p>` : ""}
@@ -631,7 +631,7 @@ vistas.inventario = async (el) => {
   const valor = todos.reduce((s, x) => s + x.stock * Number(x.precio_unitario), 0), bajos = inv.filter((i) => i.estado_stock === "BAJO").length;
   el.innerHTML = cabecera("Farmacia", "Inventario de medicamentos. El stock se descuenta solo al recetar (trigger).",
     `<button class="btn btn-sec" id="csv">${ICONO.desc} CSV</button><button class="btn" data-a="nuevo-med">${ICONO.mas} Nuevo medicamento</button>`) + `
-    <div class="grid g-kpi">${kpi(ICONO.caja, "var(--pri)", todos.length, "Medicamentos")}${kpi(ICONO.plata, "var(--ok)", valor, "Valor del inventario", "", "dinero")}${kpi(ICONO.alerta, bajos ? "var(--err)" : "var(--ok)", soloBajo ? inv.length : todos.filter((x) => x.stock <= x.stock_minimo).length, "En stock bajo")}</div>
+    <div class="grid g-kpi">${kpi(ICONO.caja, "var(--pri)", todos.length, "Medicamentos")}${kpi(ICONO.plata, "var(--ok)", valor, "Valor del inventario", "", "dinero")}${kpi(ICONO.alerta, bajos ? "var(--warn)" : "var(--ok)", soloBajo ? inv.length : todos.filter((x) => x.stock <= x.stock_minimo).length, "En stock bajo")}</div>
     <div class="card"><div class="card-cab"><div class="tabs"><button class="${soloBajo ? "" : "activo"}" id="tTodos">Todos</button><button class="${soloBajo ? "activo" : ""}" id="tBajo">Stock bajo</button></div></div>
       <div class="tabla-wrap">${inv.length ? `<table><thead><tr><th>Medicamento</th><th>Stock</th><th>Mínimo</th><th>Nivel</th><th>Precio</th><th>Recetadas</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${inv.map((i) => `<tr>
         <td><b>${esc(i.nombre)}</b><div class="sub">${esc(i.presentacion || "")}</div></td><td><b>${i.stock}</b></td><td>${i.stock_minimo}</td>
@@ -859,8 +859,8 @@ document.addEventListener("click", (e) => {
 // ------------------------------------------------------------- tema, reloj, atajos
 function alternarTema() {
   const n = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
-  document.documentElement.dataset.tema = n; try { localStorage.setItem("sigec-tema", n); } catch { /* */ }
-  document.querySelector('meta[name="theme-color"]').content = n === "oscuro" ? "#060d19" : "#0b1f3a";
+  document.documentElement.dataset.tema = n; try { localStorage.setItem("trazamed-tema", n); } catch { /* */ }
+  document.querySelector('meta[name="theme-color"]').content = n === "oscuro" ? "#070b16" : "#0f172a";
 }
 $("#btnTema").onclick = alternarTema;
 $("#btnLog").onclick = () => $("#dock").classList.toggle("abierto");

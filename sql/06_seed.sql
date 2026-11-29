@@ -1,5 +1,5 @@
 -- =====================================================================
--- SIGEC - 06_seed.sql : datos de prueba representativos
+-- Trazamed - 06_seed.sql : datos de prueba representativos
 -- Las fechas son relativas a la fecha actual: hay citas de las dos semanas
 -- anteriores (historial) y de la semana siguiente (agenda futura), así la
 -- demo funciona sin importar el día en que se levante el proyecto.

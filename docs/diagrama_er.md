@@ -1,4 +1,4 @@
-# Diagrama entidad-relación de SIGEC
+# Diagrama entidad-relación de Trazamed
 
 GitHub renderiza este diagrama automáticamente. Para exportarlo como imagen
 (`diagrama_er.png`), pegue el bloque en <https://mermaid.live> y descargue el PNG.

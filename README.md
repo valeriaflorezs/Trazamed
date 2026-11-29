@@ -1,10 +1,12 @@
-# SIGEC: Sistema Integral de Gestión de Citas
+# Trazamed: trazabilidad clínica integral
+
+> Antes llamado SIGEC. Por compatibilidad conservan ese nombre técnico el repositorio, los contenedores (`sigec_api`, `sigec_db`) y la base de datos `sigec`.
 
 Proyecto final de **Bases de Datos** (Universidad del Norte, curso 2424).
 
 > Lea primero [CONTEXTO.md](CONTEXTO.md): requisitos cubiertos, cómo ejecutarlo y pendientes.
 
-SIGEC gestiona pacientes, médicos, horarios, citas, consultas, fórmulas médicas,
+Trazamed gestiona pacientes, médicos, horarios, citas, consultas, fórmulas médicas,
 inventario de medicamentos y pagos de una clínica. Las reglas de negocio viven
 en **PostgreSQL** (funciones, procedimientos almacenados, vistas y triggers) y
 se exponen con una **API REST en FastAPI**. Todo corre en contenedores
@@ -20,7 +22,7 @@ Muchas clínicas pequeñas agendan por teléfono o en hojas de cálculo. Eso cau
 - poca trazabilidad sobre quién canceló o cambió una cita,
 - ninguna información sobre inasistencias ni facturación por médico.
 
-SIGEC resuelve esto llevando las reglas al motor de base de datos, de modo que se
+Trazamed resuelve esto llevando las reglas al motor de base de datos, de modo que se
 cumplan sin importar quién escriba en las tablas.
 
 ## Arquitectura

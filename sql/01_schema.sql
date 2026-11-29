@@ -1,5 +1,5 @@
 -- =====================================================================
--- SIGEC - Sistema Integral de Gestión de Citas
+-- Trazamed - Sistema Integral de Gestión de Citas
 -- 01_schema.sql : tablas, relaciones y restricciones (normalizado a 3FN)
 -- =====================================================================
 

@@ -1,4 +1,4 @@
-"""SIGEC API - punto de entrada de la aplicación FastAPI.
+"""Trazamed API - punto de entrada de la aplicación FastAPI.
 
 Páginas:  /  (landing pública)  ·  /login  ·  /app  (panel, requiere sesión)
 API:      todas las rutas, salvo /auth y /health, requieren sesión iniciada.
@@ -25,22 +25,22 @@ STATIC = Path(__file__).parent / "static"
 async def lifespan(app: FastAPI):
     pool.open(wait=True, timeout=60)  # espera a que la BD acepte conexiones
     log = logging.getLogger("uvicorn")
-    log.info("SIGEC BD: %s", inicializar_esquema())
+    log.info("Trazamed BD: %s", inicializar_esquema())
     auth.asegurar_usuarios()
-    log.info("SIGEC acceso: tabla usuario lista (usuario demo: %s)", auth.DEMO_USUARIO)
+    log.info("Trazamed acceso: tabla usuario lista (usuario demo: %s)", auth.DEMO_USUARIO)
     yield
     pool.close()
 
 
 app = FastAPI(
-    title="SIGEC API",
+    title="Trazamed API",
     description=(
-        "**Sistema Integral de Gestión de Citas** para una clínica.\n\n"
+        "**Trazamed**, trazabilidad clínica integral: citas, consulta, fórmula, farmacia y pagos.\n\n"
         "La API expone CRUD de catálogos y consume la lógica programada en PostgreSQL: "
         "funciones `fn_*`, procedimientos `sp_*`, vistas `vw_*` y triggers de auditoría, "
         "validación y control de inventario."
     ),
-    version="1.1.0",
+    version="1.2.0",
     lifespan=lifespan,
 )
 
@@ -117,13 +117,13 @@ def pagina_login():
 
 @app.get("/app", include_in_schema=False)
 def interfaz():
-    """Panel de SIGEC (HTML + JS que consume esta misma API). Requiere sesión."""
+    """Panel de Trazamed (HTML + JS que consume esta misma API). Requiere sesión."""
     return FileResponse(STATIC / "index.html")
 
 
 @app.get("/api", tags=["Sistema"], summary="Información de la API")
 def info_api():
-    return {"sistema": "SIGEC", "version": app.version, "documentacion": "/docs", "interfaz": "/app"}
+    return {"sistema": "Trazamed", "version": app.version, "documentacion": "/docs", "interfaz": "/app"}
 
 
 @app.get("/health", tags=["Sistema"], summary="Estado de la API y de la base de datos")

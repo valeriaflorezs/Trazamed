@@ -1,11 +1,11 @@
-# Contexto del proyecto SIGEC (léame primero)
+# Contexto del proyecto Trazamed (léame primero)
 
 **Curso:** Bases de Datos 2424, Universidad del Norte. Equipo de 5 integrantes.
 **Entrega del repositorio y sustentación:** 01/12/2026 (15 a 20 min + 5 min de preguntas; hablan todos).
 
 ## Qué pide el enunciado y dónde está cada cosa
 
-| Requisito | Mínimo | En SIGEC | Archivo |
+| Requisito | Mínimo | En Trazamed | Archivo |
 |---|---|---|---|
 | Modelo normalizado (3FN) | 6 tablas | 10 tablas | `sql/01_schema.sql`, `docs/diagrama_er.png` |
 | Contenedores | APP + BD con docker-compose | `sigec_api` + `sigec_db`, red interna y volumen | `docker-compose.yml` |

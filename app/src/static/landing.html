@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SIGEC · Gestión Integral de Citas médicas</title>
-  <meta name="description" content="SIGEC: sistema de citas, atención, farmacia y auditoría para clínicas. Las reglas del negocio viven en PostgreSQL.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233b82f6'/%3E%3Cstop offset='1' stop-color='%2314b8a6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='white'/%3E%3C/svg%3E">
-  <script>try{var t=localStorage.getItem("sigec-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=5">
-  <link rel="stylesheet" href="/static/site.css?v=5">
+  <title>Trazamed · Trazabilidad clínica, de la cita a la fórmula</title>
+  <meta name="description" content="Trazamed: sistema de citas, atención, farmacia y auditoría para clínicas. Las reglas del negocio viven en PostgreSQL.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236366f1'/%3E%3Cstop offset='1' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='white'/%3E%3C/svg%3E">
+  <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
+  <link rel="stylesheet" href="/static/styles.css?v=6">
+  <link rel="stylesheet" href="/static/site.css?v=6">
 </head>
 <body class="site">
 
@@ -21,8 +21,8 @@
       </a>
       <a class="btn btn-ghost" id="btnRegistro" href="/login?tab=registro">Crear cuenta</a>
     </div>
-    <a class="marca-web centro" href="/" aria-label="SIGEC inicio">
-      <span class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><b>SIGEC</b>
+    <a class="marca-web centro" href="/" aria-label="Trazamed inicio">
+      <span class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg></span><b>Trazamed</b>
     </a>
     <nav class="top-der" aria-label="Secciones">
       <a class="enlace" href="#funciones">Funciones</a>
@@ -38,7 +38,7 @@
     <div class="wrap hero-grid">
       <div>
         <span class="etiqueta"><i></i> Proyecto final · Bases de Datos 2424</span>
-        <h1>Las citas de tu clínica, <span class="grad">con las reglas dentro de la base de datos</span></h1>
+        <h1>Cada cita, consulta y fórmula, <span class="grad">con trazabilidad desde la base de datos</span></h1>
         <p class="lead">Agenda, atención con fórmula y pago, farmacia y auditoría en un solo lugar. Cada regla de negocio se ejecuta en PostgreSQL con funciones, procedimientos, vistas y triggers, sin importar quién escriba en las tablas.</p>
         <div class="cta">
           <a class="btn btn-grande" href="/login?demo=1">Probar con usuario demo →</a>
@@ -48,7 +48,7 @@
       </div>
 
       <div class="maqueta" aria-hidden="true">
-        <div class="maqueta-cab"><i></i><i></i><i></i><span>sigec · panel</span></div>
+        <div class="maqueta-cab"><i></i><i></i><i></i><span>trazamed · panel</span></div>
         <div class="maqueta-cuerpo">
           <div class="mini-kpis">
             <div class="mini-kpi"><b data-n="citas">29</b><small>Citas</small></div>
@@ -121,14 +121,14 @@
   </section>
 </main>
 
-<footer class="site-pie wrap">SIGEC · Sistema Integral de Gestión de Citas · Bases de Datos 2424 · Universidad del Norte</footer>
+<footer class="site-pie wrap">Trazamed · Trazabilidad clínica integral · Bases de Datos 2424 · Universidad del Norte</footer>
 
 <script>
 (function () {
   // tema
   document.getElementById("btnTema").onclick = function () {
     var n = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
-    document.documentElement.dataset.tema = n; try { localStorage.setItem("sigec-tema", n); } catch (e) {}
+    document.documentElement.dataset.tema = n; try { localStorage.setItem("trazamed-tema", n); } catch (e) {}
   };
   // si ya hay sesión, el botón lleva al panel
   fetch("/auth/yo").then(function (r) { return r.ok ? r.json() : null; }).then(function (u) {

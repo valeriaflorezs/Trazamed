@@ -1,5 +1,5 @@
 -- =====================================================================
--- SIGEC - 03_procedures.sql : procedimientos almacenados
+-- Trazamed - 03_procedures.sql : procedimientos almacenados
 --
 -- Manejo de transacciones:
 --   * Cada CALL se ejecuta como una unidad atómica. La API abre la transacción,

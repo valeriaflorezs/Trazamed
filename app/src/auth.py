@@ -1,4 +1,4 @@
-"""Autenticación de SIGEC: registro, inicio de sesión y cookie firmada.
+"""Autenticación de Trazamed: registro, inicio de sesión y cookie firmada.
 
 * Contraseñas: PBKDF2-HMAC-SHA256 con sal aleatoria (biblioteca estándar).
 * Sesión: cookie HttpOnly firmada con HMAC (SECRET_KEY), sin estado en el servidor.
@@ -23,7 +23,7 @@ from .db import consultar_uno, ejecutar
 
 log = logging.getLogger("uvicorn")
 
-COOKIE = "sigec_sesion"
+COOKIE = "trazamed_sesion"
 SECRET = (os.getenv("SECRET_KEY") or "").encode()
 if not SECRET:
     SECRET = secrets.token_bytes(32)
@@ -139,10 +139,10 @@ def asegurar_usuarios() -> None:
     if not consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (DEMO_USUARIO,)):
         ejecutar(
             "INSERT INTO usuario (usuario, nombre, email, clave_hash, rol, es_demo) VALUES (%s, %s, %s, %s, 'ADMIN', TRUE)",
-            (DEMO_USUARIO, "Camila Demo", "demo@sigec.demo", hashear(DEMO_CLAVE)),
+            (DEMO_USUARIO, "Camila Demo", "demo@trazamed.demo", hashear(DEMO_CLAVE)),
         )
     else:
-        ejecutar("UPDATE usuario SET nombre = 'Camila Demo' WHERE usuario = %s AND es_demo", (DEMO_USUARIO,))
+        ejecutar("UPDATE usuario SET nombre = 'Camila Demo', email = 'demo@trazamed.demo' WHERE usuario = %s AND es_demo", (DEMO_USUARIO,))
 
 
 # ------------------------------------------------------------------ endpoints

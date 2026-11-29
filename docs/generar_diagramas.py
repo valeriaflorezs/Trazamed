@@ -68,7 +68,7 @@ def anclas(a, b):
 def diagrama_er():
     fig, axp = plt.subplots(figsize=(21, 16), dpi=110)
     axp.set_xlim(-0.5, 21.5); axp.set_ylim(1.5, 16.6); axp.axis("off")
-    axp.set_title("SIGEC - Diagrama entidad-relación", fontsize=20, color=AZUL, weight="bold")
+    axp.set_title("Trazamed - Diagrama entidad-relación", fontsize=20, color=AZUL, weight="bold")
 
     for a, b, ca, cb, punteada in RELACIONES:
         (x1, y1), (x2, y2) = anclas(a, b)
@@ -106,7 +106,7 @@ def diagrama_er():
 def arquitectura():
     fig, ax = plt.subplots(figsize=(15, 6.5), dpi=110)
     ax.set_xlim(0, 15); ax.set_ylim(0, 6.5); ax.axis("off")
-    ax.set_title("SIGEC - Arquitectura de contenedores", fontsize=18, color=AZUL, weight="bold")
+    ax.set_title("Trazamed - Arquitectura de contenedores", fontsize=18, color=AZUL, weight="bold")
 
     def bloque(x, y, w, h, titulo, texto, fc):
         ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.08", fc=fc, ec=AZUL, lw=2))

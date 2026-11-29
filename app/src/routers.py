@@ -1,4 +1,4 @@
-"""Endpoints de la API SIGEC.
+"""Endpoints de la API Trazamed.
 
 * CRUD de catálogos generado con crear_router_crud.
 * Endpoints que consumen la lógica programada en la BD:
