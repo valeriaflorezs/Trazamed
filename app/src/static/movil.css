@@ -122,10 +122,17 @@ img, video, canvas { max-width: 100%; }
   .site-pie { padding: 40px 0 36px; }
 }
 
-/* bloque 3D de la landing: contenido dentro de su caja, sin pisar la etiqueta */
+/* bloque 3D de la landing: sin recortes (el desborde horizontal ya lo evita html{overflow-x:clip}) */
+.stack3d, .t-3d, .b-hero { overflow: visible !important; }
 @media (max-width: 1100px) {
-  .t-3d { margin-top: 8px; gap: 8px; }
-  .stack3d { position: relative; overflow: hidden; margin-top: 14px; }
-  .stack3d .iso { max-width: 100%; }
+  .t-3d { margin-top: 8px; }
+  .stack3d { margin-top: 10px; padding: 30px 0; height: 340px; min-height: 340px; flex: none; }
 }
-@media (max-width: 640px) { .stack3d .iso { transform-origin: center; scale: .8; } }
+@media (max-width: 640px) { .stack3d { height: 300px; min-height: 300px; } .stack3d .iso { scale: .82; } }
+
+/* barra superior pública: opaca para que el texto de debajo no se transparente */
+.site-top .wrap {
+  background: color-mix(in srgb, var(--bg, #fff) 95%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) !important; backdrop-filter: blur(18px) !important;
+}
+.site-top { position: sticky; top: 0; z-index: 60; }
