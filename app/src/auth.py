@@ -194,3 +194,21 @@ def estadisticas():
         """SELECT (SELECT COUNT(*) FROM paciente) AS pacientes, (SELECT COUNT(*) FROM medico WHERE activo) AS medicos,
                   (SELECT COUNT(*) FROM cita) AS citas, (SELECT COUNT(*) FROM cita WHERE estado = 'ATENDIDA') AS atendidas"""
     )
+
+
+@router.get("/publico", summary="Especialidades y equipo médico para la página de inicio")
+def publico():
+    """Datos no sensibles (sin documentos ni contactos) para la landing."""
+    from .db import consultar
+    return {
+        "especialidades": consultar(
+            """SELECT e.nombre, e.descripcion, COUNT(m.id_medico) FILTER (WHERE m.activo) AS medicos
+               FROM especialidad e LEFT JOIN medico m USING (id_especialidad)
+               GROUP BY e.id_especialidad, e.nombre, e.descripcion ORDER BY e.id_especialidad"""),
+        "medicos": consultar(
+            """SELECT m.nombres || ' ' || m.apellidos AS nombre, e.nombre AS especialidad,
+                      COUNT(c.id_cita) FILTER (WHERE c.estado = 'ATENDIDA') AS atendidas
+               FROM medico m JOIN especialidad e USING (id_especialidad)
+               LEFT JOIN cita c ON c.id_medico = m.id_medico
+               WHERE m.activo GROUP BY m.id_medico, e.nombre ORDER BY m.id_medico LIMIT 10"""),
+    }

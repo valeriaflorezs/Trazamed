@@ -188,10 +188,17 @@ let YO = null;
 const primerNombre = () => esc((YO?.nombre || "").split(" ")[0]);
 function pintarOperador() {
   const e = $("#operador"); if (!e || !YO) return;
-  e.innerHTML = `<div class="fila-av" style="gap:9px">${avatar(YO.nombre, YO.id, "sm")}<div style="min-width:0;line-height:1.25"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(YO.nombre)}</b>
-    <span style="opacity:.75">${YO.rol === "ADMIN" ? "Administrador" : "Operador"}${YO.demo ? " · demo" : ""}</span></div></div>
-    <a href="#" data-a="salir" style="display:inline-block;margin-top:8px">Cerrar sesión</a>`;
+  e.innerHTML = `<button class="usuario-btn" data-a="menu-usuario" aria-haspopup="true" aria-label="Menú de usuario">${avatar(YO.nombre, YO.id, "sm")}<span class="nom">${primerNombre()}</span></button>
+    <div class="usuario-menu" role="menu">
+      <div class="quien">${avatar(YO.nombre, YO.id)}<div style="min-width:0"><b style="overflow:hidden;text-overflow:ellipsis">${esc(YO.nombre)}</b><span>${YO.rol === "ADMIN" ? "Administrador" : "Operador"}${YO.demo ? " · cuenta demo" : ""}</span></div></div>
+      <a href="/" role="menuitem">🏠 Página de inicio</a>
+      <a href="/docs" target="_blank" rel="noopener" role="menuitem">📘 Documentación de la API</a>
+      <a href="#" data-a="salir" role="menuitem">↩ Cerrar sesión</a>
+      <div class="bd"><span class="punto ${BD_OK === false ? "mal" : BD_OK ? "ok" : ""}" id="punto-bd2"></span><span id="texto-bd">${BD_OK === false ? "Sin conexión a la BD" : BD_OK ? "PostgreSQL conectado" : "Conectando…"}</span></div>
+    </div>`;
 }
+let BD_OK = null;
+document.addEventListener("click", (ev) => { if (!ev.target.closest(".usuario")) $(".usuario")?.classList.remove("abierto"); });
 async function salir() { try { await fetch("/auth/logout", { method: "POST" }); } catch { /* */ } location.href = "/"; }
 const finDeHoy = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
 const puedeAtender = (c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) <= finDeHoy();
@@ -259,7 +266,7 @@ async function navegar() {
   const nombre = (location.hash.slice(1) || "inicio").split("?")[0];
   const vista = vistas[nombre] ? nombre : "inicio";
   vistaActual = vista;
-  $("#modales").innerHTML = ""; $("#sidebar").classList.remove("abierta");
+  $("#modales").innerHTML = ""; $("#sidebar").classList.remove("abierta"); $(".usuario")?.classList.remove("abierto");
   $$("#menu a").forEach((a) => a.classList.toggle("activo", a.dataset.vista === vista));
   const cont = $("#vista"); cont.innerHTML = skeleton();
   try { cont.style.animation = "none"; cont.offsetWidth; cont.style.animation = ""; await vistas[vista](cont); animarUI(cont); }
@@ -849,7 +856,7 @@ const acciones = {
   "editar-esp": (d) => editarEsp(d.id), eliminar: (d) => eliminar(d.rec, d.id, d.nom),
   "csv-citas": async () => descargarCSV("citas", await api("/citas")),
   "csv-citas-vista": () => descargarCSV("citas_filtradas", ultimasCitas.length ? ultimasCitas : []),
-  lab: (d, el) => correrLab(d.id, el), salir: () => salir(),
+  lab: (d, el) => correrLab(d.id, el), salir: () => salir(), "menu-usuario": () => $(".usuario").classList.toggle("abierto"),
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el) return;
@@ -881,8 +888,11 @@ document.addEventListener("keydown", (e) => {
 
 // ------------------------------------------------------------- arranque
 async function verificarBD() {
-  try { await api("/health"); $("#punto-bd").className = "punto ok"; $("#texto-bd").textContent = "PostgreSQL conectado"; }
-  catch { $("#punto-bd").className = "punto mal"; $("#texto-bd").textContent = "Sin conexión a la BD"; }
+  try { await api("/health"); BD_OK = true; } catch { BD_OK = false; }
+  const d = $("#punto-bd"); if (d) d.className = "punto " + (BD_OK ? "ok" : "mal");
+  const c = $("#estado-bd"); if (c) c.title = BD_OK ? "PostgreSQL conectado" : "Sin conexión a la BD";
+  const d2 = $("#punto-bd2"); if (d2) d2.className = "punto " + (BD_OK ? "ok" : "mal");
+  const t = $("#texto-bd"); if (t) t.textContent = BD_OK ? "PostgreSQL conectado" : "Sin conexión a la BD";
 }
 verificarBD(); setInterval(verificarBD, 30000);
 (async () => {
