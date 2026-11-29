@@ -144,3 +144,38 @@ kbd .i svg { width: 11px; height: 11px; }
    ===================================================================== */
 :root { --b-blue: #2563eb; --b-yellow: #10b981; --b-red: #7c3aed; --neon: #34d399; }
 .etq span, .mk { background: var(--pri); }
+
+/* ---- selects legibles (lista desplegable nativa) ---- */
+:root { color-scheme: light; } :root[data-tema="oscuro"] { color-scheme: dark; }
+select option { background: #ffffff; color: #0f172a; }
+:root[data-tema="oscuro"] select option { background: #141c33; color: #e2e8f0; }
+select option:checked { background: #2563eb; color: #fff; }
+
+/* ---- gráficos con información ---- */
+.chart .finde { fill: var(--txt-3); opacity: .10; }
+.chart .val-barra { fill: var(--txt); font-weight: 700; font-size: 11.5px; }
+.chart .dia-n { fill: var(--txt-2); font-variant-numeric: tabular-nums; }
+.chart .hoy { fill: var(--pri) !important; font-weight: 800; }
+.chart .celda-vacia { fill: var(--txt-3); fill-opacity: .10; }
+.chart .txt-claro { fill: #fff; font-weight: 700; } .chart .txt-oscuro { fill: var(--txt); font-weight: 700; }
+.finde-i { background: color-mix(in srgb, var(--txt-3) 28%, transparent); border: 1px solid var(--txt-3); }
+.leyenda { color: var(--txt-2); font-family: var(--font); }
+.mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.mini-stats.tres { grid-template-columns: repeat(3, 1fr); margin: 14px 0 0; }
+.mini-stats > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.mini-stats span { display: block; font: 600 10.5px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--txt-2); }
+.mini-stats b { display: block; font-size: 20px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.mini-stats small { color: var(--txt-3); font-size: 11.5px; }
+.dona-fila { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.dona-centro { fill: var(--txt) !important; font-size: 28px; font-weight: 800; } .dona-sub { fill: var(--txt-2) !important; font-size: 12px; }
+.tabla-min { width: auto; flex: 1; min-width: 190px; } .tabla-min td { padding: 8px 6px; border-color: var(--line); font-size: 13.5px; } .tabla-min .der { text-align: right; font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; }
+.ocup-fila { display: grid; grid-template-columns: minmax(130px, 1.1fr) 2fr 70px; gap: 12px; align-items: center; margin: 12px 0; }
+.ocup-nom b { display: block; font-size: 13.5px; } .ocup-nom .sub { font-size: 12px; }
+.ocup-barra { height: 14px; background: color-mix(in srgb, var(--txt-3) 22%, transparent); border-radius: 3px; overflow: hidden; }
+.ocup-barra > div { height: 100%; border-radius: 3px; } .ocup-barra .libre { background: var(--c4); } .ocup-barra .optima { background: var(--ok); } .ocup-barra .alta { background: var(--warn); }
+.ocup-val { text-align: right; font-variant-numeric: tabular-nums; } .ocup-val b { display: block; font-size: 15px; } .ocup-val .sub { font-size: 11.5px; }
+.insight { margin: 12px 0 0; padding: 10px 12px; border-left: 3px solid var(--pri); background: color-mix(in srgb, var(--pri) 9%, transparent); font-size: 13.5px; color: var(--txt); border-radius: 0 6px 6px 0; }
+.barra-fila .val small { margin-left: 4px; }
+.kpi-sub { color: var(--txt-2); }
+@media (max-width: 700px) { .mini-stats { grid-template-columns: 1fr 1fr; } .ocup-fila { grid-template-columns: 1fr 70px; } .ocup-barra { grid-column: 1 / -1; order: 3; } }

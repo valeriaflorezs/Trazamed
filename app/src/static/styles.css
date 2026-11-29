@@ -13,7 +13,7 @@
 :root {
   --bg: #f8fafc; --bg-2: #eef2f7;
   --card: #ffffff; --card-2: #f8fafc;
-  --txt: #0f172a; --txt-2: #475569; --txt-3: #94a3b8;
+  --txt: #0f172a; --txt-2: #475569; --txt-3: #64748b;
   --line: #e2e8f0;
   --pri: #3b82f6; --pri-2: #2563eb; --pri-soft: #eff6ff;
   --acc: #7c3aed;
@@ -37,7 +37,7 @@
 :root[data-tema="oscuro"] {
   --bg: #0b1020; --bg-2: #111a30;
   --card: #111827; --card-2: #162036;
-  --txt: #e2e8f0; --txt-2: #a3b1c6; --txt-3: #6b7a93;
+  --txt: #e2e8f0; --txt-2: #cbd5e1; --txt-3: #94a3b8;
   --line: #1e2a44;
   --pri: #60a5fa; --pri-2: #93c5fd; --pri-soft: #12284f;
   --acc: #a78bfa;
@@ -255,7 +255,7 @@ input[type=checkbox] { width: auto; }
 
 /* gráficos */
 .chart { width: 100%; height: auto; overflow: visible; }
-.chart text { fill: var(--txt-3); font-size: 10.5px; }
+.chart text { fill: var(--txt-2); font-size: 12px; font-weight: 500; }
 .chart .eje { stroke: var(--line); }
 .chart .col { transition: opacity .15s; cursor: pointer; }
 .chart .col:hover { opacity: .75; }

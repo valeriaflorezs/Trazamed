@@ -5,7 +5,7 @@
    Se carga al final y manda sobre el resto de hojas.
    ===================================================================== */
 :root {
-  --lg-bg-a: rgba(59,130,246,.78); --lg-bg-b: rgba(139,92,246,.66); --lg-bg-c: rgba(16,185,129,.6);
+  --lg-bg-a: rgba(59,130,246,.42); --lg-bg-b: rgba(139,92,246,.36); --lg-bg-c: rgba(16,185,129,.34);
   --lg-fill-1: rgba(255,255,255,.40); --lg-fill-2: rgba(255,255,255,.10);
   --lg-edge: rgba(255,255,255,.7);
   --lg-hi: rgba(255,255,255,.95); --lg-lo: rgba(255,255,255,.28);
@@ -14,7 +14,7 @@
   --lg-spot: rgba(255,255,255,.55);
 }
 :root[data-tema="oscuro"] {
-  --lg-bg-a: rgba(37,99,235,.55); --lg-bg-b: rgba(124,58,237,.5); --lg-bg-c: rgba(5,150,105,.4);
+  --lg-bg-a: rgba(37,99,235,.45); --lg-bg-b: rgba(124,58,237,.4); --lg-bg-c: rgba(5,150,105,.32);
   --lg-fill-1: rgba(255,255,255,.12); --lg-fill-2: rgba(255,255,255,.035);
   --lg-edge: rgba(255,255,255,.2);
   --lg-hi: rgba(255,255,255,.34); --lg-lo: rgba(255,255,255,.07);
@@ -113,3 +113,32 @@ tbody tr:hover { background: rgba(59,130,246,.10); }
 
 /* la franja del encabezado no debe tapar la aurora */
 .site-top { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 0 !important; box-shadow: none !important; }
+
+
+/* =====================================================================
+   Dosificación: vidrio líquido en menús y superposiciones; contenido casi sólido
+   ===================================================================== */
+.card, .t, .kpi, .caja, .demo-caja, .det-grid, .cal, .tabs, .depto2, .doc2, .t-dato, .equipo2 .t, .lab-card {
+  background: var(--card-fill, rgba(255,255,255,.84)) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  border: 1px solid var(--card-edge, rgba(15,23,42,.08)) !important;
+  box-shadow: 0 6px 22px rgba(30,41,120,.07), inset 0 1px 0 rgba(255,255,255,.7) !important;
+}
+:root { --card-fill: rgba(255,255,255,.86); --card-edge: rgba(15,23,42,.08); }
+:root[data-tema="oscuro"] { --card-fill: rgba(17,24,39,.82); --card-edge: rgba(255,255,255,.10); }
+:root[data-tema="oscuro"] .card, :root[data-tema="oscuro"] .t, :root[data-tema="oscuro"] .kpi { box-shadow: 0 8px 26px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.07) !important; }
+.card::before, .t::before, .kpi::before { display: none !important; }
+.t:hover { box-shadow: 0 14px 34px rgba(59,130,246,.18), inset 0 1px 0 rgba(255,255,255,.7) !important; }
+/* baldosas de color: tinte más opaco para que el texto blanco se lea */
+.t-azul, .bento-kpi > .kpi:nth-child(1) { background: linear-gradient(135deg, #1d4ed8, #3b82f6) !important; color: #fff; }
+.t-verde { background: linear-gradient(135deg, #047857, #10b981) !important; color: #fff; }
+.t-morado { background: linear-gradient(135deg, #6d28d9, #8b5cf6) !important; color: #fff; }
+.t-azul::before, .t-verde::before, .t-morado::before { display: none !important; }
+.cierre { background: linear-gradient(120deg, #0b1020, #1e3a8a 50%, #2563eb 80%, #10b981) !important; }
+.terminal, .oscuro-t { background: #060b1a !important; }
+/* el vidrio líquido fuerte se queda en: menú superior, menú de usuario, modales, paleta y avisos */
+.usuario-menu, .modal, .pal { background: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,.7)) !important; }
+:root[data-tema="oscuro"] .usuario-menu, :root[data-tema="oscuro"] .modal, :root[data-tema="oscuro"] .pal { background: linear-gradient(135deg, rgba(24,32,64,.94), rgba(14,20,42,.86)) !important; }
+.btn-sec, .icon-btn { background: var(--card-fill) !important; }
+input, select, textarea { background: rgba(255,255,255,.7) !important; }
+:root[data-tema="oscuro"] input, :root[data-tema="oscuro"] select, :root[data-tema="oscuro"] textarea { background: rgba(255,255,255,.08) !important; }

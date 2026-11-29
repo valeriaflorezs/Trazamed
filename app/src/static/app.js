@@ -54,7 +54,7 @@ function objetosBD(metodo, ruta) {
   else if (/\/edad/.test(r)) o.push(["fn", "fn_edad_paciente"]);
   else if (r === "/reportes/medicos") o.push(["vw", "vw_resumen_medico"]);
   else if (r === "/reportes/inventario") o.push(["vw", "vw_inventario_medicamentos"]);
-  else if (r.startsWith("/reportes/serie") || r.startsWith("/reportes/ocup")) o.push(["vw", "vw_agenda_detallada"]);
+  else if (r.startsWith("/reportes/serie") || r.startsWith("/reportes/ocup") || r.startsWith("/reportes/mapa")) o.push(["vw", "vw_agenda_detallada"]);
   else if (r.startsWith("/buscar")) o.push(["vw", "vw_agenda_detallada"], ["tbl", "paciente"], ["tbl", "medico"]);
   else if (r.startsWith("/health")) return "";
   else { const t = r.split("/")[1]; if (t) o.push(["tbl", ({ pacientes: "paciente", medicos: "medico", medicamentos: "medicamento", especialidades: "especialidad", horarios: "horario_medico" })[t] || t]); }
@@ -220,32 +220,72 @@ const ICONO = {
 };
 
 // ------------------------------------------------------------- gráficos SVG
-function barrasApiladas(serie) {
-  const W = 760, H = 230, ml = 30, mb = 26, mt = 10, n = serie.length, cw = (W - ml) / n, bw = Math.max(6, cw * .62);
-  const max = Math.max(3, ...serie.map((s) => s.total)), esc_ = (H - mb - mt) / max;
-  const hoyIso = iso(new Date());
-  const colores = [["atendidas", "var(--ok)", "Atendidas"], ["programadas", "var(--pri)", "Programadas"], ["canceladas", "var(--err)", "Canceladas"], ["inasistencias", "var(--noasis)", "No asistió"]];
+const DIA_L = ["D", "L", "M", "M", "J", "V", "S"];
+function barrasDia(serie) {
+  const W = 800, H = 272, ml = 34, mr = 6, mt = 24, mb = 42, n = serie.length, cw = (W - ml - mr) / n, bw = Math.max(8, cw * .58);
+  const max = Math.max(4, ...serie.map((s) => s.total)), tope = max + (max % 2), esc_ = (H - mb - mt) / tope, hoyIso = iso(new Date());
+  const col = [["atendidas", "var(--ok)", "Atendidas"], ["programadas", "var(--pri)", "Programadas"], ["canceladas", "var(--err)", "Canceladas"], ["inasistencias", "var(--noasis)", "No asistió"]];
   let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Citas por día">`;
-  for (let i = 0; i <= 3; i++) { const v = Math.round((max * i) / 3), y = H - mb - v * esc_; svg += `<line class="eje" x1="${ml}" x2="${W}" y1="${y}" y2="${y}" stroke-dasharray="3 4"/><text x="${ml - 6}" y="${y + 3}" text-anchor="end">${v}</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = Math.round((tope * i) / 4), y = H - mb - v * esc_; svg += `<line class="eje" x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" ${i ? 'stroke-dasharray="3 4"' : ""}/><text x="${ml - 8}" y="${y + 4}" text-anchor="end">${v}</text>`; }
   serie.forEach((s, i) => {
-    const x = ml + i * cw + (cw - bw) / 2; let y = H - mb;
-    const tip = `<b>${fecha(s.dia + "T00:00")}</b><br>${colores.filter(([k]) => s[k]).map(([k, , l]) => `${l}: ${s[k]}`).join("<br>") || "Sin citas"}${Number(s.facturado) ? `<br>Facturado: ${dinero(s.facturado)}` : ""}`;
-    svg += `<g class="col" data-tip="${esc(tip)}"><rect x="${ml + i * cw}" y="${mt}" width="${cw}" height="${H - mb - mt}" fill="transparent"/>`;
-    colores.forEach(([k, c]) => { const h = s[k] * esc_; if (h > 0) { y -= h; svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${c}"><animate attributeName="height" from="0" to="${h}" dur=".6s" fill="freeze"/><animate attributeName="y" from="${y + h}" to="${y}" dur=".6s" fill="freeze"/></rect>`; } });
+    const d = new Date(s.dia + "T00:00"), dow = d.getDay(), x0 = ml + i * cw, x = x0 + (cw - bw) / 2, esHoy = s.dia === hoyIso; let y = H - mb;
+    if (dow === 0 || dow === 6) svg += `<rect x="${x0}" y="${mt}" width="${cw}" height="${H - mb - mt}" class="finde"/>`;
+    const tip = `<b>${DIAS[dow === 0 ? 7 : dow]} ${fecha(s.dia + "T00:00")}</b><br>${col.filter(([k]) => s[k]).map(([k, , l]) => `${l}: ${s[k]}`).join("<br>") || "Sin citas"}${Number(s.facturado) ? `<br>Facturado: ${dinero(s.facturado)}` : ""}`;
+    svg += `<g class="col" data-tip="${esc(tip)}"><rect x="${x0}" y="${mt}" width="${cw}" height="${H - mb - mt}" fill="transparent"/>`;
+    col.forEach(([k, c]) => { const h = s[k] * esc_; if (h > 0) { y -= h; svg += `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(1, h - 1)}" rx="2" fill="${c}"/>`; } });
     svg += `</g>`;
-    if (i % 2 === 0 || s.dia === hoyIso) svg += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" ${s.dia === hoyIso ? 'style="fill:var(--pri);font-weight:800"' : ""}>${Number(s.dia.slice(8))}</text>`;
-    if (s.dia === hoyIso) svg += `<line x1="${x + bw / 2}" x2="${x + bw / 2}" y1="${mt}" y2="${H - mb}" stroke="var(--pri)" stroke-dasharray="2 3" opacity=".45"/>`;
+    if (s.total > 0) svg += `<text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" class="val-barra">${s.total}</text>`;
+    svg += `<text x="${x + bw / 2}" y="${H - 25}" text-anchor="middle" class="${esHoy ? "hoy" : ""}">${DIA_L[dow]}</text><text x="${x + bw / 2}" y="${H - 10}" text-anchor="middle" class="${esHoy ? "hoy" : "dia-n"}">${d.getDate()}</text>`;
+    if (esHoy) svg += `<line x1="${x + bw / 2}" x2="${x + bw / 2}" y1="${mt - 2}" y2="${H - mb}" stroke="var(--pri)" stroke-dasharray="2 3"/><text x="${x + bw / 2}" y="${mt - 9}" text-anchor="middle" class="hoy">HOY</text>`;
   });
-  return svg + `</svg><div class="leyenda">${colores.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+  return svg + `</svg><div class="leyenda">${col.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}<span><i class="finde-i"></i>Fin de semana</span></div>`;
 }
-function dona(items, centro, sub) {
-  const total = items.reduce((s, i) => s + i.val, 0) || 1, R = 62, C = 2 * Math.PI * R; let off = 0;
-  const arcos = items.filter((i) => i.val > 0).map((i) => {
-    const len = (i.val / total) * C, a = `<circle r="${R}" cx="90" cy="90" fill="none" stroke="${i.color}" stroke-width="26" stroke-dasharray="${len - 2} ${C - len + 2}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)" class="col" data-tip="<b>${esc(i.label)}</b><br>${i.val} (${Math.round((i.val / total) * 100)}%)"/>`;
-    off += len; return a;
-  }).join("");
-  return `<div class="dona-wrap"><svg viewBox="0 0 180 180" width="180" height="180">${arcos}<text x="90" y="92" text-anchor="middle" class="dona-centro">${centro}</text><text x="90" y="110" text-anchor="middle" class="dona-sub">${sub}</text></svg>
-    <div class="leyenda" style="flex-direction:column;gap:8px;margin:0">${items.map((i) => `<span><i style="background:${i.color}"></i>${esc(i.label)} · <b>${i.val}</b></span>`).join("")}</div></div>`;
+function resumenSerie(serie) {
+  const total = serie.reduce((a, s) => a + s.total, 0), pico = serie.reduce((a, s) => (s.total > a.total ? s : a), serie[0]);
+  const habiles = serie.filter((s) => { const d = new Date(s.dia + "T00:00").getDay(); return d !== 0 && d !== 6; }).length || 1;
+  const fact = serie.reduce((a, s) => a + Number(s.facturado), 0);
+  return `<div class="mini-stats"><div><span>Citas en el período</span><b>${total}</b></div><div><span>Promedio por día hábil</span><b>${(total / habiles).toFixed(1)}</b></div>
+    <div><span>Día con más citas</span><b>${pico.total ? `${DIAS_C[(new Date(pico.dia + "T00:00").getDay() + 6) % 7]} ${Number(pico.dia.slice(8))} · ${pico.total}` : "—"}</b></div><div><span>Facturado en el período</span><b>${dineroC(fact)}</b></div></div>`;
+}
+function resultadoCitas(citas) {
+  const c = (k) => citas.filter((x) => x.estado === k).length, at = c("ATENDIDA"), na = c("NO_ASISTIO"), ca = c("CANCELADA"), pr = c("PROGRAMADA"), tot = citas.length || 1;
+  const pct = (v, b) => (b ? Math.round((100 * v) / b) : 0);
+  const items = [["ATENDIDA", at], ["PROGRAMADA", pr], ["CANCELADA", ca], ["NO_ASISTIO", na]].map(([k, v]) => ({ k, label: ESTADOS[k], val: v, color: COL_EST[k] }));
+  const R = 56, C = 2 * Math.PI * R; let off = 0;
+  const arcos = items.filter((i) => i.val > 0).map((i) => { const len = (i.val / tot) * C, a = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${i.color}" stroke-width="22" stroke-dasharray="${Math.max(0, len - 2)} ${C - len + 2}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" class="col" data-tip="<b>${i.label}</b><br>${i.val} citas (${pct(i.val, tot)}%)"/>`; off += len; return a; }).join("");
+  const asis = pct(at, at + na);
+  return `<div class="dona-fila"><svg viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Resultado de las citas">${arcos}<text x="80" y="82" text-anchor="middle" class="dona-centro">${asis}%</text><text x="80" y="100" text-anchor="middle" class="dona-sub">asistencia</text></svg>
+    <table class="tabla-min"><tbody>${items.map((i) => `<tr><td><span class="sw" style="background:${i.color}"></span>${i.label}</td><td class="der"><b>${i.val}</b></td><td class="der sub">${pct(i.val, tot)}%</td></tr>`).join("")}</tbody></table></div>
+    <div class="mini-stats tres"><div><span>Asistencia</span><b>${asis}%</b><small>atendidas / citas cerradas</small></div><div><span>Cancelación</span><b>${pct(ca, tot)}%</b><small>${ca} de ${citas.length} citas</small></div><div><span>Inasistencia</span><b>${pct(na, at + na)}%</b><small>${na} sin asistir</small></div></div>`;
+}
+function ocupacionMedicos(filas) {
+  if (!filas.length) return vacio("Sin horarios configurados");
+  return filas.map((f) => {
+    const p = Number(f.pct || 0), clase = p > 85 ? "alta" : p >= 40 ? "optima" : "libre";
+    return `<div class="ocup-fila"><div class="ocup-nom"><b>${esc(f.medico)}</b><span class="sub">${esc(f.especialidad)}</span></div>
+      <div class="ocup-barra" data-tip="<b>${esc(f.medico)}</b><br>${f.ocupados} de ${f.turnos} turnos de 30 min ocupados"><div class="${clase}" style="width:${Math.min(100, p)}%"></div></div>
+      <div class="ocup-val"><b>${p.toFixed(0)}%</b><span class="sub">${Number(f.ocupados).toFixed(0)}/${f.turnos}</span></div></div>`;
+  }).join("") + `<div class="leyenda"><span><i style="background:var(--c4)"></i>Menos de 40%: capacidad libre</span><span><i style="background:var(--ok)"></i>40–85%: ocupación sana</span><span><i style="background:var(--warn)"></i>Más de 85%: casi llena</span></div>`;
+}
+function mapaCalor(filas) {
+  const dias = [1, 2, 3, 4, 5, 6], horas = [...Array(10)].map((_, i) => 8 + i), mapa = {}; let max = 0, mejor = null;
+  filas.forEach((f) => { mapa[f.dow + "-" + f.hora] = f.total; if (f.total > max) { max = f.total; mejor = f; } });
+  const W = 520, ml = 34, mt = 22, cw = (W - ml) / horas.length, ch = 30, H = mt + dias.length * ch + 4;
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de horas pico">`;
+  horas.forEach((h, i) => (svg += `<text x="${ml + i * cw + cw / 2}" y="14" text-anchor="middle">${h}h</text>`));
+  dias.forEach((d, r) => {
+    svg += `<text x="${ml - 8}" y="${mt + r * ch + ch / 2 + 4}" text-anchor="end">${DIAS_C[d - 1]}</text>`;
+    horas.forEach((h, i) => {
+      const v = mapa[d + "-" + h] || 0, a = v ? 0.22 + 0.78 * (v / (max || 1)) : 0;
+      svg += `<g class="col" data-tip="<b>${DIAS[d]} ${h}:00</b><br>${v} cita(s)"><rect x="${ml + i * cw + 2}" y="${mt + r * ch + 2}" width="${cw - 4}" height="${ch - 4}" rx="3" class="${v ? "" : "celda-vacia"}" ${v ? `fill="var(--pri)" fill-opacity="${a.toFixed(2)}"` : ""}/>${v ? `<text x="${ml + i * cw + cw / 2}" y="${mt + r * ch + ch / 2 + 4}" text-anchor="middle" class="${a > .55 ? "txt-claro" : "txt-oscuro"}">${v}</text>` : ""}</g>`;
+    });
+  });
+  const nota = mejor ? `Hora más demandada: <b>${DIAS[mejor.dow]} ${mejor.hora}:00</b> con ${mejor.total} cita(s).` : "Aún no hay citas para calcular horas pico.";
+  return svg + `</svg><p class="insight">${nota}</p>`;
+}
+function repartoBarras(items, fmt = dinero) {
+  const tot = items.reduce((s, i) => s + Number(i.val), 0) || 1, max = Math.max(1, ...items.map((i) => Number(i.val)));
+  return items.map((i) => `<div class="barra-fila"><span class="nom" title="${esc(i.label)}">${esc(i.label)}</span><div class="barra"><div data-w="${(100 * Number(i.val)) / max}"></div></div><span class="val">${fmt(i.val)} <small class="sub">${Math.round((100 * Number(i.val)) / tot)}%</small></span></div>`).join("") || vacio("Sin datos");
 }
 function barrasH(items, fmt = dinero, clase = "") {
   const max = Math.max(1, ...items.map((i) => Number(i.val)));
@@ -291,39 +331,42 @@ async function actualizarInsignia() {
 // PANEL
 // =====================================================================
 vistas.inicio = async (el) => {
-  const [resumen, citas, inv, serie, ocup] = await Promise.all([api("/reportes/medicos"), api("/citas"), api("/reportes/inventario"), api("/reportes/serie-diaria?atras=14&adelante=13"), api("/reportes/ocupacion"), cargarCatalogos()]);
+  const [resumen, citas, inv, serie, ocup, ocSem, calor] = await Promise.all([api("/reportes/medicos"), api("/citas"), api("/reportes/inventario"), api("/reportes/serie-diaria?atras=14&adelante=13"), api("/reportes/ocupacion"), api("/reportes/ocupacion-semana"), api("/reportes/mapa-calor"), cargarCatalogos()]);
   const ahora = new Date(), hoy = citas.filter((c) => mismoDia(D(c.fecha_hora), ahora));
+  const hoyPend = hoy.filter((c) => c.estado === "PROGRAMADA").length, hoyAt = hoy.filter((c) => c.estado === "ATENDIDA").length;
   const proximas = citas.filter((c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) >= ahora);
-  const atendidas = citas.filter((c) => c.estado === "ATENDIDA").length;
-  const ingresos = resumen.reduce((s, r) => s + Number(r.total_facturado), 0);
+  const atendidas = citas.filter((c) => c.estado === "ATENDIDA").length, noAsis = citas.filter((c) => c.estado === "NO_ASISTIO").length;
+  const ingresos = resumen.reduce((s, r) => s + Number(r.total_facturado), 0), ticket = atendidas ? ingresos / atendidas : 0;
   const bajos = inv.filter((i) => i.estado_stock === "BAJO");
-  const cerradas = atendidas + citas.filter((c) => c.estado === "NO_ASISTIO").length;
-  const tasaAsis = cerradas ? Math.round((100 * atendidas) / cerradas) : 100;
+  const tasaAsis = atendidas + noAsis ? Math.round((100 * atendidas) / (atendidas + noAsis)) : 100;
+  const capTot = ocSem.reduce((s, f) => s + Number(f.turnos), 0), ocTot = ocSem.reduce((s, f) => s + Number(f.ocupados), 0), pctOc = capTot ? Math.round((100 * ocTot) / capTot) : 0;
   const saludo = ahora.getHours() < 12 ? "Buenos días" : ahora.getHours() < 19 ? "Buenas tardes" : "Buenas noches";
-  const conteo = Object.keys(ESTADOS).map((k) => ({ label: ESTADOS[k], val: citas.filter((c) => c.estado === k).length, color: COL_EST[k] }));
 
-  el.innerHTML = cabecera(`${saludo}, ${primerNombre()}`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hoy.length} cita(s) hoy`,
+  el.innerHTML = cabecera(`${saludo}, ${primerNombre()}`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`,
     `<button class="btn btn-sec" data-a="csv-citas">${ICONO.desc} Exportar</button><button class="btn" data-a="nueva-cita">${ICONO.mas} Agendar cita</button>`) + `
     <div class="bento-kpi">
-      ${kpi(ICONO.cal, "var(--pri)", proximas.length, "Citas próximas", `${hoy.length} hoy`)}
-      ${kpi(ICONO.ok, "var(--ok)", atendidas, "Citas atendidas", `${tasaAsis}% de asistencia`)}
-      ${kpi(ICONO.user, "var(--acc)", cat.pacientes.length, "Pacientes", `${cat.medicos.filter((m) => m.activo).length} médicos activos`)}
-      ${kpi(ICONO.plata, "var(--warn)", ingresos, "Total facturado", "", "dinero")}
-      ${kpi(ICONO.alerta, bajos.length ? "var(--warn)" : "var(--ok)", bajos.length, "Stock bajo", bajos.length ? "reabastecer farmacia" : "inventario saludable")}
+      ${kpi(ICONO.cal, "var(--pri)", hoy.length, "Citas de hoy", `${hoyPend} por atender · ${hoyAt} atendidas`)}
+      ${kpi(ICONO.ok, "var(--ok)", `${tasaAsis}%`, "Asistencia", `${atendidas} atendidas · ${noAsis} sin asistir`)}
+      ${kpi(ICONO.plata, "var(--warn)", ingresos, "Facturado", `Ticket promedio ${dinero(ticket)}`, "dinero")}
+      ${kpi(ICONO.user, "var(--acc)", `${pctOc}%`, "Ocupación próximos 7 días", `${ocTot.toFixed(0)} de ${capTot} turnos de 30 min`)}
+      ${kpi(ICONO.alerta, bajos.length ? "var(--warn)" : "var(--ok)", bajos.length, "Medicamentos con stock bajo", bajos.length ? bajos.map((b) => `${esc(b.nombre.split(" ")[0])} (${b.stock})`).join(", ") : "Inventario sin alertas")}
     </div>
     <div class="grid g-2">
-      <div class="card"><div class="card-cab"><h2>Citas por día · últimas 2 semanas y próximas 2</h2></div>${barrasApiladas(serie)}</div>
-      <div class="card"><h2>Estado de las citas</h2>${dona(conteo, citas.length, "citas totales")}</div>
+      <div class="card"><div class="card-cab"><h2>Citas por día · 2 semanas atrás y 2 adelante</h2></div>${resumenSerie(serie)}${barrasDia(serie)}</div>
+      <div class="card"><h2>Resultado de las citas</h2>${resultadoCitas(citas)}</div>
+    </div>
+    <div class="grid g-eq">
+      <div class="card"><h2>Ocupación de la agenda por médico · próximos 7 días</h2>${ocupacionMedicos(ocSem)}</div>
+      <div class="card"><h2>Horas pico · citas por día y hora</h2>${mapaCalor(calor)}</div>
     </div>
     <div class="grid g-3">
       <div class="card"><div class="card-cab"><h2>Próximas citas</h2><a class="btn btn-texto btn-chico" href="#citas">Ver agenda <span class="i">${ICONO.flecha}</span></a></div>
         ${proximas.slice(0, 6).map((c) => { const d = D(c.fecha_hora); return `<div class="item-cita" data-a="ver-cita" data-id="${c.id_cita}">
           <div class="fecha-caja"><div class="d">${d.getDate()}</div><div class="m">${MESES[d.getMonth()]}</div></div>
           <div class="info"><div class="tit">${esc(c.paciente)}</div><div class="sub">${relativo(c.fecha_hora)} ${hora(c.fecha_hora)} · ${esc(c.medico)}</div></div>${badge(c.estado)}</div>`; }).join("") || vacio("Sin citas próximas")}</div>
-      <div class="card"><h2>Facturación por especialidad</h2>${barrasH(ocup.por_especialidad.map((e) => ({ label: e.especialidad, val: e.facturado })))}
-        <h2 style="margin-top:22px">Método de pago</h2>${barrasH(ocup.por_metodo.map((e) => ({ label: e.metodo, val: e.total })), dineroC, "verde")}</div>
-      <div class="card"><h2>Médicos · facturación</h2>${barrasH(resumen.map((r) => ({ label: r.medico.split(" ").slice(0, 1) + " " + r.medico.split(" ").slice(-2, -1), val: r.total_facturado })), dineroC)}
-        ${bajos.length ? `<div class="nota" style="background:var(--warn-soft);color:var(--warn)"><b><span class="i">${ICONO.alerta}</span> Reabastecer:</b> ${bajos.map((b) => `${esc(b.nombre)} (${b.stock})`).join(", ")}</div>` : ""}</div>
+      <div class="card"><h2>Ingresos por especialidad</h2>${repartoBarras(ocup.por_especialidad.map((e) => ({ label: e.especialidad, val: e.facturado })))}</div>
+      <div class="card"><h2>Ingresos por método de pago</h2>${repartoBarras(ocup.por_metodo.map((e) => ({ label: e.metodo, val: e.total })))}
+        <h2 style="margin-top:20px">Ingresos por médico</h2>${repartoBarras(resumen.slice(0, 5).map((r) => ({ label: r.medico.split(" ").slice(0, 1) + " " + r.medico.split(" ").slice(-2, -1), val: r.total_facturado })), dineroC)}</div>
     </div>`;
 };
 

@@ -7,11 +7,11 @@
   <meta name="description" content="Trazamed: citas, atención, farmacia y auditoría para clínicas. Cada regla del negocio se ejecuta en PostgreSQL.">
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=19">
-  <link rel="stylesheet" href="/static/site.css?v=19">
-  <link rel="stylesheet" href="/static/estilo.css?v=19">
-  <link rel="stylesheet" href="/static/bento.css?v=19">
-  <link rel="stylesheet" href="/static/vidrio.css?v=19">
+  <link rel="stylesheet" href="/static/styles.css?v=21">
+  <link rel="stylesheet" href="/static/site.css?v=21">
+  <link rel="stylesheet" href="/static/estilo.css?v=21">
+  <link rel="stylesheet" href="/static/bento.css?v=21">
+  <link rel="stylesheet" href="/static/vidrio.css?v=21">
 </head>
 <body class="site">
 
@@ -79,10 +79,10 @@
       </div>
     </article>
 
-    <article class="t t-dato"><span class="dato-lab">PACIENTES</span><b data-c="pacientes">0</b><div class="barra"><div style="width:70%"></div></div></article>
-    <article class="t t-dato"><span class="dato-lab">MÉDICOS ACTIVOS</span><b data-c="medicos">0</b><div class="barra"><div style="width:45%"></div></div></article>
-    <article class="t t-dato"><span class="dato-lab">CITAS GESTIONADAS</span><b data-c="citas">0</b><div class="barra"><div style="width:85%"></div></div></article>
-    <article class="t t-dato"><span class="dato-lab">CONSULTAS ATENDIDAS</span><b data-c="atendidas">0</b><div class="barra"><div style="width:60%"></div></div></article>
+    <article class="t t-dato"><span class="dato-lab">PACIENTES</span><b data-c="pacientes">0</b></article>
+    <article class="t t-dato"><span class="dato-lab">MÉDICOS ACTIVOS</span><b data-c="medicos">0</b></article>
+    <article class="t t-dato"><span class="dato-lab">CITAS GESTIONADAS</span><b data-c="citas">0</b></article>
+    <article class="t t-dato"><span class="dato-lab">CONSULTAS ATENDIDAS</span><b data-c="atendidas">0</b></article>
   </section>
 
   <!-- ====================================================== TRAZABILIDAD -->
@@ -96,7 +96,7 @@
       <article class="t s4 t-azul revela"><span class="num">02</span><div class="ib"><i class="i" data-i="steto"></i></div><h3>Atender</h3><p>Consulta, fórmula y estado en una sola transacción. Si algo falla, se revierte todo.</p>
         <div class="lista-obj"><span class="chip sp">sp_atender_cita</span></div></article>
       <article class="t s3 t-verde revela"><span class="num">03</span><div class="ib"><i class="i" data-i="box"></i></div><h3>Descontar stock</h3><p>La farmacia se actualiza sola.</p>
-        <div class="barra"><div style="width:30%"></div></div><div class="lista-obj"><span class="chip trg">trg_descontar_stock</span></div></article>
+        <div class="lista-obj"><span class="chip trg">trg_descontar_stock</span></div></article>
       <article class="t s4 revela"><span class="num">04</span><div class="ib"><i class="i" data-i="chart"></i></div><h3>Cobrar</h3><p>Consulta más medicamentos recetados.</p>
         <div class="formula-pago"><span>$ 120.000</span><b>+</b><span>$ 12.500</span><b>=</b><span class="tot">$ 132.500</span></div></article>
       <article class="t s8 terminal revela"><span class="num">05</span><div class="ib"><i class="i" data-i="shield"></i></div><h3>Auditar</h3><p>Quién cambió qué y cuándo, incluso fuera de la aplicación.</p>
@@ -205,7 +205,7 @@
   <text x="45" y="160" style="font-family:var(--font);font-weight:600;font-size:16.5px;letter-spacing:0.145em" fill="var(--txt-2)">SISTEMA DE GESTIÓN Y TRAZABILIDAD CLÍNICA</text>
 </svg></div><br>Trazamed · Sistema de gestión y trazabilidad clínica · Bases de Datos 2424 · Universidad del Norte</footer>
 
-<script src="/static/iconos.js?v=19"></script>
+<script src="/static/iconos.js?v=21"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
@@ -249,6 +249,6 @@
   revelar();
 })();
 </script>
-<script src="/static/vidrio.js?v=19"></script>
+<script src="/static/vidrio.js?v=21"></script>
 </body>
 </html>

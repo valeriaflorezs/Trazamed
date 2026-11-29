@@ -276,6 +276,42 @@ def ocupacion():
     }
 
 
+@reportes.get("/ocupacion-semana", summary="Ocupación de la agenda por médico en los próximos 7 días")
+def ocupacion_semana():
+    return consultar(
+        """
+        WITH dias AS (SELECT d::date AS dia FROM generate_series(CURRENT_DATE, CURRENT_DATE + 6, INTERVAL '1 day') AS d),
+        cap AS (
+            SELECT m.id_medico, m.nombres || ' ' || m.apellidos AS medico, e.nombre AS especialidad,
+                   SUM(ROUND(EXTRACT(EPOCH FROM (h.hora_fin - h.hora_inicio)) / 1800))::int AS turnos
+            FROM medico m
+            JOIN especialidad e ON e.id_especialidad = m.id_especialidad
+            JOIN dias d ON TRUE
+            JOIN horario_medico h ON h.id_medico = m.id_medico AND h.dia_semana = EXTRACT(ISODOW FROM d.dia)
+            WHERE m.activo GROUP BY m.id_medico, m.nombres, m.apellidos, e.nombre
+        ),
+        oc AS (
+            SELECT c.id_medico, SUM(c.duracion_min / 30.0) AS ocupados
+            FROM cita c
+            WHERE c.estado = 'PROGRAMADA' AND c.fecha_hora::date BETWEEN CURRENT_DATE AND CURRENT_DATE + 6
+            GROUP BY c.id_medico
+        )
+        SELECT cap.id_medico, cap.medico, cap.especialidad, cap.turnos,
+               COALESCE(oc.ocupados, 0)::numeric(8,1) AS ocupados,
+               ROUND(100 * COALESCE(oc.ocupados, 0) / NULLIF(cap.turnos, 0), 1) AS pct
+        FROM cap LEFT JOIN oc USING (id_medico) ORDER BY pct DESC NULLS LAST, cap.medico
+        """
+    )
+
+
+@reportes.get("/mapa-calor", summary="Citas por día de la semana y hora (horas pico)")
+def mapa_calor():
+    return consultar(
+        """SELECT EXTRACT(ISODOW FROM fecha_hora)::int AS dow, EXTRACT(HOUR FROM fecha_hora)::int AS hora, COUNT(*)::int AS total
+           FROM vw_agenda_detallada WHERE estado <> 'CANCELADA' GROUP BY 1, 2 ORDER BY 1, 2"""
+    )
+
+
 buscar = APIRouter(prefix="/buscar", tags=["Búsqueda"])
 
 
