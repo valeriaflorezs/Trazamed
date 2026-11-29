@@ -371,7 +371,7 @@ input[type=checkbox] { width: auto; }
 
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 1100px) { .g-2, .g-3, .g-eq { grid-template-columns: 1fr; } }
-@media (max-width: 1560px) { .menu a > span:not(.insignia) { display: none; } .menu a.activo > span:not(.insignia) { display: inline; } .reloj { display: none; } }
+@media (max-width: 1740px) { .menu a > span:not(.insignia) { display: none; } .menu a.activo > span:not(.insignia) { display: inline; } .reloj { display: none; } }
 @media (max-width: 960px) {
   .hamb { display: grid; } .estado-bd { display: none; }
   .menu { display: none; position: fixed; top: 82px; left: 14px; right: 14px; z-index: 45; }
