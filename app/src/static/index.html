@@ -7,7 +7,8 @@
   <title>Trazamed · Trazabilidad clínica</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=10">
+  <link rel="stylesheet" href="/static/styles.css?v=11">
+  <link rel="stylesheet" href="/static/estilo.css?v=11">
 </head>
 <body class="panel">
 <div class="app">
@@ -47,7 +48,7 @@
 </div>
 
 <aside id="dock" aria-label="Actividad de la base de datos">
-  <header><span>🗄️ Actividad de la BD <small style="opacity:.6;font-weight:400">· cada acción y el objeto PostgreSQL que ejecutó</small></span>
+  <header><span class="dock-tit"><i class="i" data-i="db"></i> Actividad de la BD <small style="opacity:.6;font-weight:400">· cada acción y el objeto PostgreSQL que ejecutó</small></span>
     <span><button class="btn btn-chico btn-sec" id="limpiarLog" style="background:#16253f;color:#cfe0f7;border-color:#1f3050">Limpiar</button>
     <button class="cerrar" id="cerrarLog" style="color:#9db0c8">&times;</button></span></header>
   <div id="dock-lista"></div>
@@ -55,6 +56,7 @@
 <div id="modales"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div id="tip"></div>
-<script src="/static/app.js?v=10"></script>
+<script src="/static/iconos.js?v=11"></script>
+<script src="/static/app.js?v=11"></script>
 </body>
 </html>

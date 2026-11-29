@@ -67,7 +67,7 @@ function registrar(entrada) {
   const el = document.createElement("div"); el.className = "log";
   el.innerHTML = `<div class="l1"><span class="met ${entrada.metodo}">${entrada.metodo}</span><span>${esc(entrada.ruta.length > 38 ? entrada.ruta.slice(0, 38) + "…" : entrada.ruta)}</span>
     <span class="${entrada.ok ? "st-ok" : "st-err"}">${entrada.status}</span><span class="ms">${entrada.ms} ms</span></div>
-    <div>${entrada.objs}</div>${entrada.error ? `<div class="log-err">⛔ ${esc(entrada.error)}</div>` : ""}`;
+    <div>${entrada.objs}</div>${entrada.error ? `<div class="log-err">[ERR] ${esc(entrada.error)}</div>` : ""}`;
   lista.prepend(el); while (lista.children.length > 60) lista.lastChild.remove();
 }
 
@@ -191,9 +191,9 @@ function pintarOperador() {
   e.innerHTML = `<button class="usuario-btn" data-a="menu-usuario" aria-haspopup="true" aria-label="Menú de usuario">${avatar(YO.nombre, YO.id, "sm")}<span class="nom">${primerNombre()}</span></button>
     <div class="usuario-menu" role="menu">
       <div class="quien">${avatar(YO.nombre, YO.id)}<div style="min-width:0"><b style="overflow:hidden;text-overflow:ellipsis">${esc(YO.nombre)}</b><span>${YO.rol === "ADMIN" ? "Administrador" : "Operador"}${YO.demo ? " · cuenta demo" : ""}</span></div></div>
-      <a href="/" role="menuitem">🏠 Página de inicio</a>
-      <a href="/docs" target="_blank" rel="noopener" role="menuitem">📘 Documentación de la API</a>
-      <a href="#" data-a="salir" role="menuitem">↩ Cerrar sesión</a>
+      <a href="/" role="menuitem"><span class="i">${ICONO.casa}</span> Página de inicio</a>
+      <a href="/docs" target="_blank" rel="noopener" role="menuitem"><span class="i">${ICONO.libro}</span> Documentación de la API</a>
+      <a href="#" data-a="salir" role="menuitem"><span class="i">${ICONO.salir}</span> Cerrar sesión</a>
       <div class="bd"><span class="punto ${BD_OK === false ? "mal" : BD_OK ? "ok" : ""}" id="punto-bd2"></span><span id="texto-bd">${BD_OK === false ? "Sin conexión a la BD" : BD_OK ? "PostgreSQL conectado" : "Conectando…"}</span></div>
     </div>`;
 }
@@ -211,6 +211,11 @@ const ICONO = {
   plata: IC('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'), alerta: IC('<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 17.5v.5"/>'),
   desc: IC('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>'), print: IC('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z"/>'),
   play: IC('<path d="m7 4 13 8-13 8z"/>'), lista: IC('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+  casa: IC('<path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/>'), libro: IC('<path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h12"/>'),
+  salir: IC('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'), flecha: IC('<path d="M5 12h14M13 6l6 6-6 6"/>'), x: IC('<path d="M18 6 6 18M6 6l12 12"/>'),
+  bd: IC('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
+  arriba: IC('<path d="M12 19V5M6 11l6-6 6 6"/>'), abajo: IC('<path d="M12 5v14M6 13l6 6 6-6"/>'), rayo: IC('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+  medico: IC('<path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>'),
   caja: IC('<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>'),
 };
 
@@ -297,9 +302,9 @@ vistas.inicio = async (el) => {
   const saludo = ahora.getHours() < 12 ? "Buenos días" : ahora.getHours() < 19 ? "Buenas tardes" : "Buenas noches";
   const conteo = Object.keys(ESTADOS).map((k) => ({ label: ESTADOS[k], val: citas.filter((c) => c.estado === k).length, color: COL_EST[k] }));
 
-  el.innerHTML = cabecera(`${saludo}, ${primerNombre()} 👋`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hoy.length} cita(s) hoy`,
+  el.innerHTML = cabecera(`${saludo}, ${primerNombre()}`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hoy.length} cita(s) hoy`,
     `<button class="btn btn-sec" data-a="csv-citas">${ICONO.desc} Exportar</button><button class="btn" data-a="nueva-cita">${ICONO.mas} Agendar cita</button>`) + `
-    <div class="grid g-kpi">
+    <div class="bento-kpi">
       ${kpi(ICONO.cal, "var(--pri)", proximas.length, "Citas próximas", `${hoy.length} hoy`)}
       ${kpi(ICONO.ok, "var(--ok)", atendidas, "Citas atendidas", `${tasaAsis}% de asistencia`)}
       ${kpi(ICONO.user, "var(--acc)", cat.pacientes.length, "Pacientes", `${cat.medicos.filter((m) => m.activo).length} médicos activos`)}
@@ -311,14 +316,14 @@ vistas.inicio = async (el) => {
       <div class="card"><h2>Estado de las citas</h2>${dona(conteo, citas.length, "citas totales")}</div>
     </div>
     <div class="grid g-3">
-      <div class="card"><div class="card-cab"><h2>Próximas citas</h2><a class="btn btn-texto btn-chico" href="#citas">Ver agenda →</a></div>
+      <div class="card"><div class="card-cab"><h2>Próximas citas</h2><a class="btn btn-texto btn-chico" href="#citas">Ver agenda <span class="i">${ICONO.flecha}</span></a></div>
         ${proximas.slice(0, 6).map((c) => { const d = D(c.fecha_hora); return `<div class="item-cita" data-a="ver-cita" data-id="${c.id_cita}">
           <div class="fecha-caja"><div class="d">${d.getDate()}</div><div class="m">${MESES[d.getMonth()]}</div></div>
           <div class="info"><div class="tit">${esc(c.paciente)}</div><div class="sub">${relativo(c.fecha_hora)} ${hora(c.fecha_hora)} · ${esc(c.medico)}</div></div>${badge(c.estado)}</div>`; }).join("") || vacio("Sin citas próximas")}</div>
       <div class="card"><h2>Facturación por especialidad</h2>${barrasH(ocup.por_especialidad.map((e) => ({ label: e.especialidad, val: e.facturado })))}
         <h2 style="margin-top:22px">Método de pago</h2>${barrasH(ocup.por_metodo.map((e) => ({ label: e.metodo, val: e.total })), dineroC, "verde")}</div>
       <div class="card"><h2>Médicos · facturación</h2>${barrasH(resumen.map((r) => ({ label: r.medico.split(" ").slice(0, 1) + " " + r.medico.split(" ").slice(-2, -1), val: r.total_facturado })), dineroC)}
-        ${bajos.length ? `<div class="nota" style="background:var(--warn-soft);color:var(--warn)"><b>⚠ Reabastecer:</b> ${bajos.map((b) => `${esc(b.nombre)} (${b.stock})`).join(", ")}</div>` : ""}</div>
+        ${bajos.length ? `<div class="nota" style="background:var(--warn-soft);color:var(--warn)"><b><span class="i">${ICONO.alerta}</span> Reabastecer:</b> ${bajos.map((b) => `${esc(b.nombre)} (${b.stock})`).join(", ")}</div>` : ""}</div>
     </div>`;
 };
 
@@ -487,7 +492,7 @@ async function verCita(id) {
         <div class="sec-tit">Fórmula médica</div>${consulta.formula.length ? `<table><thead><tr><th>Medicamento</th><th>Cant.</th><th>Indicaciones</th></tr></thead><tbody>${consulta.formula.map((f) => `<tr><td>${esc(f.nombre)} <span class="sub">${esc(f.presentacion || "")}</span></td><td>${f.cantidad}</td><td>${esc(f.indicaciones || "")}</td></tr>`).join("")}</tbody></table>` : '<div class="sub">Sin medicamentos</div>'}` : ""}
       <div class="sec-tit">Historial de cambios · ${OBJ("trg", "trg_auditoria_cita")}</div>
       <div class="linea">${auditoria.map((a) => `<div class="evento ${a.operacion}"><b>${fechaHora(a.fecha_evento)}</b> <span class="badge b-${a.operacion}">${a.operacion}</span>
-        <div class="sub">${a.operacion === "INSERT" ? `Cita creada como ${ESTADOS[a.estado_nuevo]}` : a.estado_anterior !== a.estado_nuevo ? `Estado: ${ESTADOS[a.estado_anterior]} → ${ESTADOS[a.estado_nuevo] || "—"}` : `Fecha: ${fechaHora(a.fecha_anterior)} → ${fechaHora(a.fecha_nueva)}`} · operador: <b>${esc(a.usuario_app || "—")}</b> <span class="sub">(BD: ${esc(a.usuario_bd)})</span></div></div>`).join("")}</div>`,
+        <div class="sub">${a.operacion === "INSERT" ? `Cita creada como ${ESTADOS[a.estado_nuevo]}` : a.estado_anterior !== a.estado_nuevo ? `Estado: ${ESTADOS[a.estado_anterior]} <span class="i fl">${ICONO.flecha}</span> ${ESTADOS[a.estado_nuevo] || "—"}` : `Fecha: ${fechaHora(a.fecha_anterior)} <span class="i fl">${ICONO.flecha}</span> ${fechaHora(a.fecha_nueva)}`} · operador: <b>${esc(a.usuario_app || "—")}</b> <span class="sub">(BD: ${esc(a.usuario_bd)})</span></div></div>`).join("")}</div>`,
     pie: `${c.estado === "ATENDIDA" ? `<button class="btn btn-sec" id="imp">${ICONO.print} Imprimir comprobante</button>` : ""}${puedeAtender(c) ? `<button class="btn btn-ok" id="at">${ICONO.ok} Atender</button>` : ""}<button class="btn btn-sec" data-cerrar>Cerrar</button>`,
   });
   $("#imp", m) && ($("#imp", m).onclick = () => imprimirComprobante(c, consulta));
@@ -511,8 +516,8 @@ async function atenderCita(id) {
   });
   const agregar = () => {
     const d = document.createElement("div"); d.className = "linea-med";
-    d.innerHTML = `<select>${opts}</select><input type="number" min="1" value="1" title="Cantidad"><input placeholder="Indicaciones (ej: 1 cada 8 h)"><button class="btn btn-sec btn-chico" title="Quitar" type="button">✕</button><div class="stock-aviso oculto"></div>`;
-    const av = $(".stock-aviso", d), chk = () => { const s = Number($("select", d).selectedOptions[0].dataset.stock), q = Number($("input", d).value); av.classList.toggle("oculto", q <= s); av.textContent = `⚠ Solo hay ${s} en stock: la transacción se revertirá.`; };
+    d.innerHTML = `<select>${opts}</select><input type="number" min="1" value="1" title="Cantidad"><input placeholder="Indicaciones (ej: 1 cada 8 h)"><button class="btn btn-sec btn-chico" title="Quitar" type="button">${ICONO.x}</button><div class="stock-aviso oculto"></div>`;
+    const av = $(".stock-aviso", d), chk = () => { const s = Number($("select", d).selectedOptions[0].dataset.stock), q = Number($("input", d).value); av.classList.toggle("oculto", q <= s); av.textContent = `Solo hay ${s} en stock: la transacción se revertirá.`; };
     $("select", d).onchange = chk; $("input", d).oninput = chk; $("button", d).onclick = () => d.remove();
     $("#lineas", m).appendChild(d);
   };
@@ -645,7 +650,7 @@ vistas.inventario = async (el) => {
         <td style="min-width:130px"><div class="barra ${i.estado_stock === "BAJO" ? "roja" : "verde"}"><div data-w="${Math.min(100, (100 * i.stock) / Math.max(1, i.stock_minimo * 4))}"></div></div></td>
         <td>${dinero(precio[i.id_medicamento])}</td><td>${i.unidades_recetadas}</td><td><span class="badge b-${i.estado_stock}">${i.estado_stock === "BAJO" ? "Bajo" : "OK"}</span></td>
         <td><div class="acciones"><button class="btn btn-ok btn-chico" data-a="reabastecer" data-id="${i.id_medicamento}" data-nom="${esc(i.nombre)}">+ Reabastecer</button><button class="btn btn-sec btn-chico" data-a="editar-med" data-id="${i.id_medicamento}">Editar</button>
-        <button class="btn btn-texto btn-chico" style="color:var(--err)" data-a="eliminar" data-rec="medicamentos" data-id="${i.id_medicamento}" data-nom="${esc(i.nombre)}">Eliminar</button></div></td></tr>`).join("")}</tbody></table>` : vacio("Ningún medicamento con stock bajo 🎉")}</div></div>`;
+        <button class="btn btn-texto btn-chico" style="color:var(--err)" data-a="eliminar" data-rec="medicamentos" data-id="${i.id_medicamento}" data-nom="${esc(i.nombre)}">Eliminar</button></div></td></tr>`).join("")}</tbody></table>` : vacio("Ningún medicamento con stock bajo")}</div></div>`;
   $("#tTodos").onclick = () => { soloBajo = false; recargar(); }; $("#tBajo").onclick = () => { soloBajo = true; recargar(); };
   $("#csv").onclick = () => descargarCSV("inventario", inv);
 };
@@ -688,7 +693,7 @@ vistas.reportes = async (el) => {
       <tbody>${resumen.map((r) => `<tr><td><b>${esc(r.medico)}</b><div class="sub">${esc(r.especialidad)}</div></td><td>${r.total_citas}</td><td>${r.programadas}</td><td>${r.atendidas}</td><td>${r.canceladas}</td><td>${r.inasistencias}</td>
         <td style="min-width:150px"><div style="display:flex;gap:8px;align-items:center"><div class="barra roja" style="flex:1"><div data-w="${r.pct_inasistencia || 0}"></div></div>${r.pct_inasistencia ?? 0}%</div></td><td><b>${dinero(r.total_facturado)}</b></td></tr>`).join("")}</tbody></table></div></div>
     <div class="card"><h2>Auditoría de citas</h2><div class="linea">${auditoria.slice(0, 25).map((a) => `<div class="evento ${a.operacion}"><b>${fechaHora(a.fecha_evento)}</b> · <a href="#" data-a="ver-cita" data-id="${a.id_cita}" style="color:var(--pri)">cita #${a.id_cita}</a> <span class="badge b-${a.operacion}">${a.operacion}</span>
-      <div class="sub">${a.operacion === "INSERT" ? `Creada · ${ESTADOS[a.estado_nuevo]} · ${fechaHora(a.fecha_nueva)}` : `${ESTADOS[a.estado_anterior] || "—"} → ${ESTADOS[a.estado_nuevo] || "—"}`} · ${esc(a.usuario_app || a.usuario_bd)}</div></div>`).join("")}</div></div>`;
+      <div class="sub">${a.operacion === "INSERT" ? `Creada · ${ESTADOS[a.estado_nuevo]} · ${fechaHora(a.fecha_nueva)}` : `${ESTADOS[a.estado_anterior] || "—"} <span class="i fl">${ICONO.flecha}</span> ${ESTADOS[a.estado_nuevo] || "—"}`} · ${esc(a.usuario_app || a.usuario_bd)}</div></div>`).join("")}</div></div>`;
   $("#csvM").onclick = () => descargarCSV("resumen_medicos", resumen); $("#csvA").onclick = () => descargarCSV("auditoria_citas", auditoria);
 };
 
@@ -711,7 +716,7 @@ async function editarEsp(id) {
 // =====================================================================
 // LABORATORIO BD  (demostraciones para la sustentación)
 // =====================================================================
-const L = { ok: (t) => `<span class="ok">✔ ${esc(t)}</span>`, no: (t) => `<span class="no">✘ ${esc(t)}</span>`, dim: (t) => `<span class="dim">${esc(t)}</span>`, t: esc };
+const L = { ok: (t) => `<span class="ok">[OK]</span> ${esc(t)}`, no: (t) => `<span class="no">[ERR]</span> ${esc(t)}`, dim: (t) => `<span class="dim">${esc(t)}</span>`, t: esc };
 async function primerTurnoLibre() {
   await cargarCatalogos();
   for (let d = 1; d <= 10; d++) {
@@ -731,7 +736,7 @@ const LAB = [
       const c1 = await api("/citas", { method: "POST", body: { id_paciente: a.id_paciente, id_medico: med.id_medico, fecha_hora: turno, motivo: "Prueba de laboratorio" } });
       out(L.ok(`Paciente ${nombreCompleto(a)} agendado (cita #${c1.id_cita})`));
       try { await api("/citas", { method: "POST", body: { id_paciente: b.id_paciente, id_medico: med.id_medico, fecha_hora: turno, motivo: "Prueba de laboratorio" } }); out(L.no("¡La segunda cita se aceptó! (no debería)")); }
-      catch (e) { out(L.ok(`Segunda reserva RECHAZADA por la BD → ${e.message}`)); }
+      catch (e) { out(L.ok(`Segunda reserva RECHAZADA por la BD -> ${e.message}`)); }
       await api(`/citas/${c1.id_cita}/cancelar`, { method: "POST" }); out(L.dim(`Limpieza: cita #${c1.id_cita} cancelada (queda en la auditoría)`));
     } },
   { id: "rollback", t: "Rollback por stock insuficiente", d: "Atiende una cita recetando más unidades de las disponibles. Nada se guarda: ni consulta, ni pago, ni descuento.", objs: ["sp_atender_cita", "trg_descontar_stock"],
@@ -740,7 +745,7 @@ const LAB = [
       await cargarCatalogos(); const med = [...cat.medicamentos].sort((a, b) => a.stock - b.stock)[0], pedir = med.stock + 500;
       out(L.dim(`Cita #${prog.id_cita} (${prog.paciente}) · ${med.nombre} stock actual: ${med.stock} · se recetan ${pedir}`));
       try { await api(`/citas/${prog.id_cita}/atender`, { method: "POST", body: { diagnostico: "Prueba", metodo_pago: "EFECTIVO", medicamentos: [{ id_medicamento: med.id_medicamento, cantidad: pedir }] } }); out(L.no("Se atendió (no debería)")); }
-      catch (e) { out(L.ok(`ROLLBACK → ${e.message}`)); }
+      catch (e) { out(L.ok(`ROLLBACK -> ${e.message}`)); }
       const [m2, c2] = [await api(`/medicamentos/${med.id_medicamento}`), await api(`/citas/${prog.id_cita}`)];
       out(L.ok(`Stock después: ${m2.stock} (sin cambios)`)); out(L.ok(`Estado de la cita: ${c2.estado} · sin consulta ni pago (${c2.valor_pagado ?? "sin pago"})`));
     } },
@@ -749,29 +754,29 @@ const LAB = [
       const f = (await api("/citas?estado=PROGRAMADA")).find((c) => !puedeAtender(c)); if (!f) throw new Error("No hay citas futuras para probar");
       out(L.dim(`Cita #${f.id_cita} (${f.paciente}) · ${fechaHora(f.fecha_hora)}`));
       try { await api(`/citas/${f.id_cita}/atender`, { method: "POST", body: { diagnostico: "Prueba", metodo_pago: "EFECTIVO", medicamentos: [] } }); out(L.no("Se atendió (no debería)")); }
-      catch (e) { out(L.ok(`Rechazada → ${e.message}`)); }
+      catch (e) { out(L.ok(`Rechazada -> ${e.message}`)); }
     } },
   { id: "pasado", t: "Cita en el pasado", d: "Intenta agendar una cita en una fecha que ya pasó.", objs: ["sp_agendar_cita", "trg_validar_cita"],
     run: async (out) => {
       await cargarCatalogos(); const med = cat.medicos.find((x) => x.activo), p = cat.pacientes[2], f = iso(sumarDias(new Date(), -3)) + "T10:00:00";
       out(L.dim(`Intento: ${nombreCompleto(p)} con ${nombreCompleto(med)} el ${fechaHora(f)}`));
-      try { await api("/citas", { method: "POST", body: { id_paciente: p.id_paciente, id_medico: med.id_medico, fecha_hora: f } }); out(L.no("Se aceptó (no debería)")); } catch (e) { out(L.ok(`Rechazada → ${e.message}`)); }
+      try { await api("/citas", { method: "POST", body: { id_paciente: p.id_paciente, id_medico: med.id_medico, fecha_hora: f } }); out(L.no("Se aceptó (no debería)")); } catch (e) { out(L.ok(`Rechazada -> ${e.message}`)); }
     } },
   { id: "fn", t: "Funciones SQL en vivo", d: "Invoca directamente las 3 funciones almacenadas a través de la API.", objs: ["fn_edad_paciente", "fn_medico_disponible", "fn_total_facturado"],
     run: async (out) => {
       await cargarCatalogos(); const p = cat.pacientes[0], med = cat.medicos[3], fh = iso(sumarDias(new Date(), 1)) + "T10:00:00", año = new Date().getFullYear();
-      const e = await api(`/pacientes/${p.id_paciente}/edad`); out(`fn_edad_paciente(${p.id_paciente}) → ${L.ok(e.edad + " años")}  ${L.dim("// " + nombreCompleto(p))}`);
-      const d = await api(`/medicos/${med.id_medico}/disponibilidad?fecha_hora=${fh}`); out(`fn_medico_disponible(${med.id_medico}, '${fh}') → ${d.disponible ? L.ok("TRUE") : L.no("FALSE")}`);
-      const f = await api(`/medicos/${med.id_medico}/facturado?desde=${año}-01-01&hasta=${iso(new Date())}`); out(`fn_total_facturado(${med.id_medico}, ${año}-01-01, hoy) → ${L.ok(dinero(f.total))}`);
+      const e = await api(`/pacientes/${p.id_paciente}/edad`); out(`fn_edad_paciente(${p.id_paciente}) -> ${L.ok(e.edad + " años")}  ${L.dim("// " + nombreCompleto(p))}`);
+      const d = await api(`/medicos/${med.id_medico}/disponibilidad?fecha_hora=${fh}`); out(`fn_medico_disponible(${med.id_medico}, '${fh}') -> ${d.disponible ? L.ok("TRUE") : L.no("FALSE")}`);
+      const f = await api(`/medicos/${med.id_medico}/facturado?desde=${año}-01-01&hasta=${iso(new Date())}`); out(`fn_total_facturado(${med.id_medico}, ${año}-01-01, hoy) -> ${L.ok(dinero(f.total))}`);
     } },
   { id: "aud", t: "Auditoría automática", d: "Últimos eventos que el trigger trg_auditoria_cita escribió sin intervención de la API.", objs: ["trg_auditoria_cita", "auditoria_cita"],
-    run: async (out) => { (await api("/reportes/auditoria?limit=8")).forEach((a) => out(`${L.dim(fechaHora(a.fecha_evento))} cita #${a.id_cita} ${a.operacion} ${a.estado_anterior ? ESTADOS[a.estado_anterior] + " → " : ""}${ESTADOS[a.estado_nuevo] || ""}`)); } },
+    run: async (out) => { (await api("/reportes/auditoria?limit=8")).forEach((a) => out(`${L.dim(fechaHora(a.fecha_evento))} cita #${a.id_cita} ${a.operacion} ${a.estado_anterior ? ESTADOS[a.estado_anterior] + " -> " : ""}${ESTADOS[a.estado_nuevo] || ""}`)); } },
   { id: "salud", t: "Estado de la base de datos", d: "Consulta /health: versión de PostgreSQL y hora del servidor (zona America/Bogota).", objs: ["version()", "now()"],
     run: async (out) => { const h = await api("/health"); out(L.ok(h.postgres.split(",")[0])); out(L.dim(`Hora del servidor: ${h.hora_servidor}`)); } },
 ];
 vistas.laboratorio = async (el) => {
   el.innerHTML = cabecera("Laboratorio de la base de datos", "Escenarios listos para la sustentación: reglas de negocio, transacciones y triggers funcionando en vivo",
-    `<button class="btn btn-sec" id="abrirDock">🗄️ Ver actividad de la BD</button>`) + `
+    `<button class="btn btn-sec" id="abrirDock"><span class="i">${ICONO.bd}</span> Ver actividad de la BD</button>`) + `
     <div class="nota" style="margin:0 0 18px">Cada escenario ejecuta peticiones reales a la API. Los datos de prueba que crean se limpian solos; todo queda en la auditoría. Abra el panel <b>Actividad de la BD</b> para ver qué objeto de PostgreSQL atendió cada llamada.</div>
     <div class="grid g-cards" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">${LAB.map((s, i) => `<div class="card lab-card"><div style="display:flex;gap:12px;align-items:center"><div class="lab-num">${i + 1}</div><h2 style="margin:0">${s.t}</h2></div>
       <div class="sub">${s.d}</div><div>${s.objs.map((o) => OBJ(o.startsWith("fn_") ? "fn" : o.startsWith("sp_") ? "sp" : o.startsWith("trg_") ? "trg" : "tbl", o)).join("")}</div>
@@ -798,7 +803,7 @@ function abrirPaleta() {
   if ($(".pal")) return;
   const fondo = document.createElement("div"); fondo.className = "modal-fondo";
   fondo.innerHTML = `<div class="pal" role="dialog" aria-label="Paleta de comandos"><input id="pq" placeholder="Busque un paciente, médico, cita o acción…" autocomplete="off"><div class="pal-res" id="pr"></div>
-    <div class="pal-pie"><span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div></div>`;
+    <div class="pal-pie"><span><kbd><span class="i">${ICONO.arriba}</span></kbd> <kbd><span class="i">${ICONO.abajo}</span></kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div></div>`;
   $("#modales").appendChild(fondo);
   let items = [], sel = 0, t;
   const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", teclas); };
@@ -810,16 +815,16 @@ function abrirPaleta() {
     $(".pal-it.sel", fondo)?.scrollIntoView({ block: "nearest" });
   };
   const ejecutar = (it) => { cerrar(); if (typeof it.f === "string") location.hash = it.f; else it.f(); };
-  const buscarCmd = (q) => COMANDOS.filter(([t]) => !q || t.toLowerCase().includes(q.toLowerCase())).map(([t, f, k]) => ({ g: k === "nav" ? "Ir a" : "Acciones", t, f, ico: k === "nav" ? "➜" : "⚡" }));
+  const buscarCmd = (q) => COMANDOS.filter(([t]) => !q || t.toLowerCase().includes(q.toLowerCase())).map(([t, f, k]) => ({ g: k === "nav" ? "Ir a" : "Acciones", t, f, ico: `<span class="i">${k === "nav" ? ICONO.flecha : ICONO.rayo}</span>` }));
   const actualizar = async () => {
     const q = $("#pq", fondo).value.trim(); items = buscarCmd(q); sel = 0; pintar();
     if (q.length >= 2) {
       try {
         const r = await api("/buscar?q=" + encodeURIComponent(q)); if ($("#pq", fondo)?.value.trim() !== q) return;
         const vivos = [
-          ...r.pacientes.map((p) => ({ g: "Pacientes", t: p.nombre, s: p.doc, ico: "👤", f: () => historialPaciente(p.id_paciente) })),
-          ...r.medicos.map((m) => ({ g: "Médicos", t: m.nombre, s: m.especialidad, ico: "🩺", f: () => detalleMedico(m.id_medico) })),
-          ...r.citas.map((c) => ({ g: "Citas", t: `#${c.id_cita} · ${c.paciente}`, s: `${fechaHora(c.fecha_hora)} · ${ESTADOS[c.estado]}`, ico: "📅", f: () => verCita(c.id_cita) }))];
+          ...r.pacientes.map((p) => ({ g: "Pacientes", t: p.nombre, s: p.doc, ico: `<span class="i">${ICONO.user}</span>`, f: () => historialPaciente(p.id_paciente) })),
+          ...r.medicos.map((m) => ({ g: "Médicos", t: m.nombre, s: m.especialidad, ico: `<span class="i">${ICONO.medico}</span>`, f: () => detalleMedico(m.id_medico) })),
+          ...r.citas.map((c) => ({ g: "Citas", t: `#${c.id_cita} · ${c.paciente}`, s: `${fechaHora(c.fecha_hora)} · ${ESTADOS[c.estado]}`, ico: `<span class="i">${ICONO.cal}</span>`, f: () => verCita(c.id_cita) }))];
         items = [...vivos, ...items]; pintar();
       } catch { /* ignorar */ }
     }

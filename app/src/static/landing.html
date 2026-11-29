@@ -3,28 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Trazamed · Trazabilidad clínica, de la cita a la fórmula</title>
+  <title>Trazamed · Sistema de gestión y trazabilidad clínica</title>
   <meta name="description" content="Trazamed: citas, atención, farmacia y auditoría para clínicas. Cada regla del negocio se ejecuta en PostgreSQL.">
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=10">
-  <link rel="stylesheet" href="/static/site.css?v=10">
-  <link rel="stylesheet" href="/static/landing.css?v=10">
+  <link rel="stylesheet" href="/static/styles.css?v=11">
+  <link rel="stylesheet" href="/static/site.css?v=11">
+  <link rel="stylesheet" href="/static/estilo.css?v=11">
+  <link rel="stylesheet" href="/static/bento.css?v=11">
 </head>
 <body class="site">
 
 <header class="site-top">
   <div class="wrap">
     <div class="top-izq">
-      <a class="btn btn-login" id="btnLogin" href="/login">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
-        <span id="txtLogin">Iniciar sesión</span>
-      </a>
+      <a class="btn btn-login" id="btnLogin" href="/login"><i class="i" data-i="login"></i><span id="txtLogin">Iniciar sesión</span></a>
       <a class="btn btn-ghost" id="btnRegistro" href="/login?tab=registro">Crear cuenta</a>
     </div>
-    <a class="marca-web centro" href="/" aria-label="Trazamed inicio">
-      <span class="logo"><img src="/static/img/trazamed-icono.svg" alt="" width="40" height="40"></span><b>Trazamed</b>
-    </a>
+    <a class="marca-web centro" href="/" aria-label="Trazamed inicio"><span class="logo"><img src="/static/img/trazamed-icono.svg" alt="" width="36" height="36"></span><b>Trazamed</b></a>
     <nav class="top-der" aria-label="Secciones">
       <a class="enlace" href="#trazabilidad">Trazabilidad</a>
       <a class="enlace" href="#especialidades">Especialidades</a>
@@ -35,162 +31,144 @@
   </div>
 </header>
 
-<main>
-  <!-- ============================= HERO ============================= -->
-  <section class="wrap hero2">
-    <div class="hero2-panel">
-      <div class="hero2-txt">
-        <span class="tag-glass"><i></i> Proyecto final · Bases de Datos 2424</span>
-        <h1>Cada cita, consulta y fórmula, con <em>trazabilidad</em> desde la base de datos</h1>
-        <p>Agenda, atención con fórmula y pago, farmacia y auditoría en un solo lugar. Las reglas del negocio viven en PostgreSQL: funciones, procedimientos, vistas y triggers.</p>
-        <div class="cta">
-          <a class="btn btn-grande btn-blanco" href="/login?demo=1">Probar con usuario demo →</a>
-          <a class="btn btn-grande btn-vidrio" href="#trazabilidad"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 12 7-12 7z"/></svg> Ver cómo funciona</a>
-        </div>
-        <div class="avatares"><span style="background:var(--c1)">AV</span><span style="background:var(--c2)">HQ</span><span style="background:var(--c3)">FR</span><span style="background:var(--c6)">LO</span><b><em data-c="medicos">8</em>+ médicos · <em data-c="pacientes">20</em> pacientes</b></div>
-      </div>
+<main class="wrap">
 
-      <div class="hero2-vis" aria-hidden="true">
-        <div class="flota f-cita">
-          <div class="f-cita-top"><span class="av">AV</span><div><b>Adriana Villalba</b><small>Cardiología · Consulta</small></div></div>
-          <div class="f-cita-pie"><span>📅 Lun, 30 nov</span><span>🕗 08:00 a. m.</span><span class="ok-pill">✓ Programada</span></div>
-        </div>
-        <div class="flota f-slots">
-          <small>Turnos disponibles · <code>fn_medico_disponible</code></small>
-          <div class="slots"><span>08:30</span><span class="x">09:00</span><span class="sel">09:30</span><span>10:00</span><span>10:30</span></div>
-        </div>
-        <div class="flota f-stock"><small>⚠ Stock bajo</small><b>Betametasona 0,05 %</b><div class="barra"><div style="width:30%"></div></div><small>9 unidades · mínimo 10</small></div>
-        <div class="flota f-audit"><span class="punto ok"></span><div><b>Camila Demo</b><small>Programada → Atendida · <code>trg_auditoria_cita</code></small></div></div>
-        <div class="flota f-fact"><small>Facturado</small><b data-n="facturado">$1.2M</b><svg viewBox="0 0 120 34"><path d="M2 28 L20 22 L38 25 L56 14 L74 18 L92 8 L118 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <!-- ====================================================== HERO · bento -->
+  <section class="bento b-hero">
+    <article class="t t-titular">
+      <div class="etq"><span class="bh-s bh-yellow"></span>TRZ / 001 · SISTEMA DE GESTIÓN Y TRAZABILIDAD CLÍNICA</div>
+      <h1>Cada cita, consulta y fórmula, <span class="subr">trazadas</span> desde la base de datos.</h1>
+      <p>Agenda, atención con fórmula y pago, farmacia y auditoría en un solo lugar. Las reglas del negocio viven en PostgreSQL: funciones, procedimientos, vistas y triggers.</p>
+      <div class="cta">
+        <a class="btn btn-grande" href="/login?demo=1">Probar con usuario demo <i class="i" data-i="arrow"></i></a>
+        <a class="btn btn-grande btn-sec" href="#trazabilidad"><i class="i" data-i="play"></i> Ver cómo funciona</a>
       </div>
+      <div class="formas" aria-hidden="true"><span class="bh-c bh-red"></span><span class="bh-s bh-blue"></span><span class="bh-t bh-yellow"></span></div>
+    </article>
 
-      <div class="hero2-cifras" id="cifras">
-        <div><b data-c="pacientes">0</b><span>pacientes</span></div>
-        <div><b data-c="medicos">0</b><span>médicos activos</span></div>
-        <div><b data-c="citas">0</b><span>citas gestionadas</span></div>
-        <div><b data-c="atendidas">0</b><span>consultas atendidas</span></div>
+    <article class="t t-3d" aria-hidden="true">
+      <div class="etq etq-claro"><span class="bh-c bh-red"></span>ARQUITECTURA / 3 CAPAS</div>
+      <div class="stack3d">
+        <div class="piso"></div>
+        <div class="iso">
+          <div class="capa c3"><b>UI</b><em>landing · login · panel</em></div>
+          <div class="capa c2"><b>API</b><em>FastAPI · sesión · CRUD</em></div>
+          <div class="capa c1"><b>POSTGRESQL</b><em>3 fn · 4 sp · 3 vw · 3 trg</em></div>
+        </div>
       </div>
+    </article>
+
+    <article class="t t-dato"><span class="dato-lab">PACIENTES</span><b data-c="pacientes">0</b><div class="barra"><div style="width:70%"></div></div></article>
+    <article class="t t-dato"><span class="dato-lab">MÉDICOS ACTIVOS</span><b data-c="medicos">0</b><div class="barra"><div style="width:45%"></div></div></article>
+    <article class="t t-dato"><span class="dato-lab">CITAS GESTIONADAS</span><b data-c="citas">0</b><div class="barra"><div style="width:85%"></div></div></article>
+    <article class="t t-dato"><span class="dato-lab">CONSULTAS ATENDIDAS</span><b data-c="atendidas">0</b><div class="barra"><div style="width:60%"></div></div></article>
+  </section>
+
+  <!-- ====================================================== TRAZABILIDAD -->
+  <section class="seccion2" id="trazabilidad">
+    <div class="enc2"><div class="etq"><span class="bh-s bh-red"></span>02 / TRAZABILIDAD</div><h2>De la cita al pago, cada paso queda registrado</h2>
+      <p>Ningún cambio pasa sin validarse ni sin dejar rastro. Cinco módulos, un solo recorrido dentro de la base de datos.</p></div>
+    <div class="bento">
+      <article class="t s5 revela"><span class="num">01</span><div class="ib"><i class="i" data-i="cal"></i></div><h3>Agendar</h3><p>Turnos libres sin cruces ni dobles reservas.</p>
+        <div class="slots"><span>08:30</span><span class="x">09:00</span><span class="sel">09:30</span><span>10:00</span><span>10:30</span></div>
+        <div class="lista-obj"><span class="chip sp">sp_agendar_cita</span><span class="chip fn">fn_medico_disponible</span></div></article>
+      <article class="t s4 bloque-azul revela"><span class="num">02</span><div class="ib"><i class="i" data-i="steto"></i></div><h3>Atender</h3><p>Consulta, fórmula y estado en una sola transacción. Si algo falla, se revierte todo.</p>
+        <div class="lista-obj"><span class="chip sp">sp_atender_cita</span></div><span class="bh-c deco c-a"></span></article>
+      <article class="t s3 bloque-amarillo revela"><span class="num">03</span><div class="ib"><i class="i" data-i="box"></i></div><h3>Descontar stock</h3><p>La farmacia se actualiza sola.</p>
+        <div class="barra"><div style="width:30%"></div></div><div class="lista-obj"><span class="chip trg">trg_descontar_stock</span></div></article>
+      <article class="t s4 revela"><span class="num">04</span><div class="ib"><i class="i" data-i="chart"></i></div><h3>Cobrar</h3><p>Consulta más medicamentos recetados.</p>
+        <div class="formula-pago"><span>$ 120.000</span><b>+</b><span>$ 12.500</span><b>=</b><span class="tot">$ 132.500</span></div></article>
+      <article class="t s8 terminal revela"><span class="num">05</span><div class="ib"><i class="i" data-i="shield"></i></div><h3>Auditar</h3><p>Quién cambió qué y cuándo, incluso fuera de la aplicación.</p>
+        <pre><span class="dim">2026-11-29 08:02</span>  cita #26  <span class="ok">INSERT</span>   PROGRAMADA              operador=camila.demo
+<span class="dim">2026-11-29 08:41</span>  cita #26  <span class="am">UPDATE</span>   PROGRAMADA -> ATENDIDA  operador=camila.demo
+<span class="dim">2026-11-29 08:41</span>  pago      <span class="ok">INSERT</span>   $ 132.500               trg_auditoria_cita</pre></article>
     </div>
   </section>
 
-  <!-- ============================= TRAZABILIDAD ============================= -->
-  <section class="seccion wrap" id="trazabilidad">
-    <div class="enc"><span class="pill-tag">TRAZABILIDAD</span><h2>De la cita al pago, <br>cada paso queda registrado</h2>
-      <p>Un recorrido completo dentro de la base de datos: ningún cambio pasa sin validarse ni sin dejar rastro.</p></div>
-    <div class="pasos">
-      <article class="paso vidrio revela"><span class="num">01</span><div class="ico" style="--c:var(--pri)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><h3>Agendar</h3><p>Turnos libres sin cruces ni dobles reservas.</p><div class="lista-obj"><span class="chip sp">sp_agendar_cita</span><span class="chip fn">fn_medico_disponible</span></div></article>
-      <article class="paso vidrio revela"><span class="num">02</span><div class="ico" style="--c:var(--acc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg></div><h3>Atender</h3><p>Consulta, fórmula y estado en una sola transacción.</p><div class="lista-obj"><span class="chip sp">sp_atender_cita</span></div></article>
-      <article class="paso vidrio revela"><span class="num">03</span><div class="ico" style="--c:var(--warn)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3M12 12v5M9.5 14.5h5"/></svg></div><h3>Descontar stock</h3><p>La farmacia se actualiza sola; sin existencias, se revierte todo.</p><div class="lista-obj"><span class="chip trg">trg_descontar_stock</span></div></article>
-      <article class="paso vidrio revela"><span class="num">04</span><div class="ico" style="--c:var(--ok)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><h3>Cobrar</h3><p>Consulta más medicamentos recetados, con el método de pago.</p><div class="lista-obj"><span class="chip vw">vw_agenda_detallada</span></div></article>
-      <article class="paso vidrio revela"><span class="num">05</span><div class="ico" style="--c:var(--err)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 4 6v6c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Auditar</h3><p>Quién cambió qué y cuándo, incluso fuera de la aplicación.</p><div class="lista-obj"><span class="chip trg">trg_auditoria_cita</span></div></article>
-    </div>
+  <!-- ====================================================== ESPECIALIDADES -->
+  <section class="seccion2" id="especialidades">
+    <div class="enc2 split"><div><div class="etq"><span class="bh-t bh-yellow"></span>03 / ESPECIALIDADES</div><h2>Áreas médicas</h2></div>
+      <p>Cada especialidad define el valor de su consulta y sus horarios. Datos en vivo desde la base de datos.</p></div>
+    <div class="deptos2" id="deptos"><div class="sk" style="height:170px"></div><div class="sk" style="height:170px"></div><div class="sk" style="height:170px"></div><div class="sk" style="height:170px"></div></div>
   </section>
 
-  <!-- ============================= ESPECIALIDADES ============================= -->
-  <section class="seccion wrap" id="especialidades">
-    <div class="enc enc-split"><div><span class="pill-tag">ESPECIALIDADES</span><h2>Explore nuestras <br>áreas médicas</h2></div>
-      <p>Cada especialidad define el valor de su consulta y sus propios horarios. Los datos que ve aquí vienen en vivo de la base de datos.</p></div>
-    <div class="deptos" id="deptos"><div class="sk" style="height:150px"></div><div class="sk" style="height:150px"></div><div class="sk" style="height:150px"></div><div class="sk" style="height:150px"></div></div>
+  <section class="seccion2" id="medicos">
+    <div class="enc2 split"><div><div class="etq"><span class="bh-c bh-blue"></span>04 / EQUIPO MÉDICO</div><h2>Especialistas</h2></div>
+      <p>Perfiles generados desde la tabla de médicos activos. Sin documentos ni contactos públicos.</p></div>
+    <div class="docs2" id="docs"></div>
   </section>
 
-  <!-- ============================= MÉDICOS ============================= -->
-  <section class="seccion wrap" id="medicos">
-    <div class="enc enc-split"><div><span class="pill-tag">EQUIPO MÉDICO</span><h2>Conozca a nuestros <br>especialistas</h2></div>
-      <div class="flechas"><button class="icon-btn" id="prev" aria-label="Anterior">‹</button><button class="icon-btn" id="sig" aria-label="Siguiente">›</button></div></div>
-    <div class="carrusel" id="carrusel"></div>
-  </section>
-
-  <!-- ============================= MÓVIL ============================= -->
-  <section class="seccion wrap" id="movil">
-    <div class="movil-grid">
-      <div class="movil-txt">
-        <span class="pill-tag">AGENDA EN 3 PASOS</span>
-        <h2>Agendar es tan fácil como elegir un turno</h2>
-        <p>La recepción ve al instante los horarios reales de cada médico. Un clic en un hueco libre y la cita queda validada por PostgreSQL.</p>
-        <ol class="tres">
-          <li><b>1</b><div><strong>Elija paciente y médico</strong><span>Filtre por especialidad o use el buscador global con Ctrl + K.</span></div></li>
-          <li><b>2</b><div><strong>Escoja un turno libre</strong><span>Solo aparecen turnos que caben en el horario del médico y no se cruzan.</span></div></li>
-          <li><b>3</b><div><strong>Confirme y listo</strong><span>El trigger de auditoría registra quién agendó y cuándo.</span></div></li>
-        </ol>
-        <a class="btn btn-grande" href="/login?demo=1">Pruébelo ahora →</a>
-      </div>
-
-      <div class="phones" aria-hidden="true">
-        <div class="phone p1">
-          <div class="notch"></div>
-          <div class="pin">
-            <div class="p-hola"><span class="av">CD</span><div><small>Hola, Camila</small><b>¿Cómo está hoy?</b></div></div>
-            <div class="p-busca">🔍 Buscar paciente, médico, cita…</div>
-            <div class="p-cita"><div class="p-cita-top"><span class="av b">AV</span><div><b>Adriana Villalba</b><small>Cardióloga · Consulta</small></div></div>
-              <div class="p-cita-pie"><span>📅 <span data-dia="0"></span></span><span>🕗 08:00 a. m.</span><span>✓ Programada</span></div></div>
-            <div class="p-tit">Especialidades</div>
-            <div class="p-esp"><span style="--c:#ef4444">❤<small>Cardio</small></span><span style="--c:#6366f1">🩺<small>General</small></span><span style="--c:#10b981">🧴<small>Derma</small></span><span style="--c:#f59e0b">🙂<small>Pediatría</small></span></div>
-            <div class="p-tab"><span class="on">🏠</span><span>📅</span><span>💊</span><span>👤</span></div>
-          </div>
-        </div>
-        <div class="phone p2">
-          <div class="notch"></div>
-          <div class="pin">
-            <div class="p-barra"><span>‹</span><b>Agendar cita</b><span></span></div>
-            <div class="p-doc"><span class="av">AV</span><div><b>Adriana Villalba ✓</b><small>Cardiología · RM-08-4125</small></div></div>
-            <div class="p-tit">Fecha</div>
-            <div class="p-fechas" id="fechasMovil"></div>
-            <div class="p-tit">Turnos disponibles <small>5 libres</small></div>
+  <!-- ====================================================== AGENDA MÓVIL -->
+  <section class="seccion2" id="movil">
+    <div class="bento">
+      <article class="t s7 oscuro-t t-phones" aria-hidden="true">
+        <div class="etq etq-claro"><span class="bh-s bh-yellow"></span>VISTA MÓVIL / AGENDA</div>
+        <div class="phones">
+          <div class="phone p1"><div class="notch"></div><div class="pin">
+            <div class="p-hola"><span class="av">CD</span><div><small>Hola, Camila</small><b>Agenda de hoy</b></div></div>
+            <div class="p-busca"><i class="i" data-i="search"></i> Buscar paciente, médico, cita</div>
+            <div class="p-cita"><div class="p-cita-top"><span class="av b">AV</span><div><b>Adriana Villalba</b><small>Cardiología · Consulta</small></div></div>
+              <div class="p-cita-pie"><span><i class="i" data-i="cal"></i> <span data-dia="0"></span></span><span><i class="i" data-i="clock"></i> 08:00 a. m.</span><span class="ok-t"><i class="i" data-i="check"></i> Programada</span></div></div>
+            <div class="p-tit">ESPECIALIDADES</div>
+            <div class="p-esp"><span style="--c:#ff4d3d"><i class="i" data-i="cardio"></i><small>Cardio</small></span><span style="--c:#3358ff"><i class="i" data-i="steto"></i><small>General</small></span><span style="--c:#10b981"><i class="i" data-i="derma"></i><small>Derma</small></span><span style="--c:#f5a400"><i class="i" data-i="pedia"></i><small>Pediatría</small></span></div>
+            <div class="p-tab"><span class="on"><i class="i" data-i="home"></i></span><span><i class="i" data-i="cal"></i></span><span><i class="i" data-i="pill"></i></span><span><i class="i" data-i="user"></i></span></div></div></div>
+          <div class="phone p2"><div class="notch"></div><div class="pin">
+            <div class="p-barra"><span>&lsaquo;</span><b>Agendar cita</b><span></span></div>
+            <div class="p-doc"><span class="av">AV</span><div><b>Adriana Villalba</b><small>Cardiología · RM-08-4125</small></div></div>
+            <div class="p-tit">FECHA</div><div class="p-fechas" id="fechasMovil"></div>
+            <div class="p-tit">TURNOS <small>5 LIBRES</small></div>
             <div class="p-slots"><span>08:30 a. m.</span><span class="x">09:00 a. m.</span><span class="sel">09:30 a. m.</span><span>10:00 a. m.</span><span>02:30 p. m.</span><span>04:00 p. m.</span></div>
-            <div class="p-pie"><div><small>Consulta</small><b>$ 120.000</b></div><span class="p-btn">Agendar cita</span></div>
-          </div>
+            <div class="p-pie"><div><small>Consulta</small><b>$ 120.000</b></div><span class="p-btn">Agendar</span></div></div></div>
+          <div class="flota-ok"><span class="check"><i class="i" data-i="check"></i></span><div><b>Cita agendada</b><small>#31 · 09:30 a. m. · sp_agendar_cita</small></div></div>
         </div>
-        <div class="flota f-ok"><span class="check">✓</span><div><b>Cita agendada</b><small>#31 · Lun 30 nov · 09:30 a. m.</small><small><code>sp_agendar_cita</code></small></div></div>
-      </div>
+      </article>
+      <article class="t s5 revela">
+        <div class="etq"><span class="bh-s bh-blue"></span>05 / AGENDA EN 3 PASOS</div>
+        <h2>Agendar es elegir un turno</h2>
+        <p>La recepción ve al instante los horarios reales de cada médico. Un clic en un hueco libre y PostgreSQL valida la cita.</p>
+        <ol class="tres">
+          <li><b>1</b><div><strong>Elija paciente y médico</strong><span>Filtre por especialidad o use la búsqueda global con Ctrl + K.</span></div></li>
+          <li><b>2</b><div><strong>Escoja un turno libre</strong><span>Solo aparecen turnos que caben en el horario y no se cruzan.</span></div></li>
+          <li><b>3</b><div><strong>Confirme</strong><span>El trigger de auditoría registra quién agendó y cuándo.</span></div></li>
+        </ol>
+        <a class="btn btn-grande" href="/login?demo=1">Pruébelo ahora <i class="i" data-i="arrow"></i></a>
+      </article>
     </div>
   </section>
 
-  <!-- ============================= FUNCIONES ============================= -->
-  <section class="seccion wrap" id="funciones">
-    <div class="enc"><span class="pill-tag">FUNCIONES</span><h2>Todo lo que necesita una clínica</h2>
-      <p>Una interfaz pensada para la recepción, el consultorio y la farmacia, respaldada por reglas que la base de datos hace cumplir.</p></div>
-    <div class="funciones">
-      <article class="func vidrio revela" style="--c:var(--pri)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><h3>Calendario semanal</h3><p>Vista por médico con su horario y clic en un hueco libre para agendar.</p></article>
-      <article class="func vidrio revela" style="--c:var(--ok)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg></div><h3>Atención transaccional</h3><p>Si falta stock, no se guarda nada: ni consulta, ni pago, ni descuento.</p></article>
-      <article class="func vidrio revela" style="--c:var(--warn)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 2 21h20z"/><path d="M12 10v4M12 17.5v.5"/></svg></div><h3>Alertas de farmacia</h3><p>Stock bajo visible en el menú y en el panel, con reabastecimiento en un clic.</p></article>
-      <article class="func vidrio revela" style="--c:var(--vio)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3v18h18M7 15v3M11 10v8M15 12v6M19 6v12"/></svg></div><h3>Reportes</h3><p>Facturación diaria y desempeño por médico, con exportación a CSV.</p></article>
-      <article class="func vidrio revela" style="--c:var(--err)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 4 6v6c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V6z"/></svg></div><h3>Acceso por roles</h3><p>Cuentas personales; solo el administrador puede eliminar registros.</p></article>
-      <article class="func vidrio revela" style="--c:var(--acc)"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7.5 14h9"/></svg></div><h3>Laboratorio de la BD</h3><p>Demuestre en vivo la doble reserva rechazada y el rollback de una transacción.</p></article>
+  <!-- ====================================================== FUNCIONES -->
+  <section class="seccion2" id="funciones">
+    <div class="enc2"><div class="etq"><span class="bh-s bh-yellow"></span>06 / FUNCIONES</div><h2>Todo lo que necesita una clínica</h2></div>
+    <div class="bento">
+      <article class="t s4 revela"><div class="ib azul"><i class="i" data-i="cal"></i></div><h3>Calendario semanal</h3><p>Vista por médico con su horario. Clic en un hueco libre para agendar.</p></article>
+      <article class="t s4 revela"><div class="ib verde"><i class="i" data-i="check"></i></div><h3>Atención transaccional</h3><p>Si falta stock, no se guarda nada: ni consulta, ni pago, ni descuento.</p></article>
+      <article class="t s4 revela"><div class="ib amarillo"><i class="i" data-i="alert"></i></div><h3>Alertas de farmacia</h3><p>Stock bajo visible en el menú y en el panel, con reabastecimiento en un clic.</p></article>
+      <article class="t s4 revela"><div class="ib rojo"><i class="i" data-i="chart"></i></div><h3>Reportes</h3><p>Facturación diaria y desempeño por médico, con exportación a CSV.</p></article>
+      <article class="t s4 revela"><div class="ib azul"><i class="i" data-i="lock"></i></div><h3>Acceso por roles</h3><p>Cuentas personales; solo el administrador puede eliminar registros.</p></article>
+      <article class="t s4 revela"><div class="ib verde"><i class="i" data-i="flask"></i></div><h3>Laboratorio de la BD</h3><p>Doble reserva rechazada y rollback de una transacción, en vivo.</p></article>
     </div>
   </section>
 
-  <!-- ============================= ARQUITECTURA ============================= -->
-  <section class="seccion wrap" id="arquitectura">
-    <div class="enc"><span class="pill-tag">ARQUITECTURA</span><h2>La lógica vive en PostgreSQL</h2>
-      <p>El navegador solo habla con la API; la API es la única que ve la base de datos.</p></div>
-    <div class="arq revela">
-      <div class="nodo vidrio"><h3>🌐 Cliente</h3><p>Navegador, Swagger o Postman por HTTPS.</p><div class="lista-obj"><span class="chip tbl">landing</span><span class="chip tbl">login</span><span class="chip tbl">panel</span></div></div>
-      <div class="flecha">→</div>
-      <div class="nodo vidrio"><h3>⚙️ API · FastAPI</h3><p>Valida datos, controla el acceso por sesión y traduce los errores de la BD.</p><div class="lista-obj"><span class="chip sp">REST</span><span class="chip sp">CRUD</span><span class="chip sp">sesión</span></div></div>
-      <div class="flecha">→</div>
-      <div class="nodo vidrio"><h3>🗄️ PostgreSQL</h3><p>Modelo en 3FN con toda la lógica del negocio.</p><div class="lista-obj"><span class="chip fn">3 funciones</span><span class="chip sp">4 procedimientos</span><span class="chip vw">3 vistas</span><span class="chip trg">3 triggers</span></div></div>
-    </div>
-  </section>
-
-  <!-- ============================= EQUIPO ============================= -->
-  <section class="seccion wrap" id="equipo">
-    <div class="enc"><span class="pill-tag">EL EQUIPO</span><h2>Quienes lo construyeron</h2>
+  <!-- ====================================================== EQUIPO -->
+  <section class="seccion2" id="equipo">
+    <div class="enc2"><div class="etq"><span class="bh-c bh-red"></span>07 / EL EQUIPO</div><h2>Quienes lo construyeron</h2>
       <p>Proyecto final de Bases de Datos · Universidad del Norte · curso 2424.</p></div>
-    <div class="equipo">
-      <div class="miembro vidrio revela"><div class="avatar" style="background:var(--c1)">AP</div><b>Andrés Parejo</b><span>Problema y alcance</span></div>
-      <div class="miembro vidrio revela"><div class="avatar" style="background:var(--c3)">VF</div><b>Valeria Flórez</b><span>Modelo de datos</span></div>
-      <div class="miembro vidrio revela"><div class="avatar" style="background:var(--c2)">SI</div><b>Sara Ibañez</b><span>Arquitectura y contenedores</span></div>
-      <div class="miembro vidrio revela"><div class="avatar" style="background:var(--c4)">VM</div><b>Víctor Mendoza</b><span>Funciones y procedimientos</span></div>
-      <div class="miembro vidrio revela"><div class="avatar" style="background:var(--c6)">SM</div><b>Santiago Molina</b><span>Vistas y triggers</span></div>
+    <div class="equipo2">
+      <div class="t revela"><span class="sq" style="background:var(--b-blue)">AP</span><b>Andrés Parejo</b><small>Problema y alcance</small></div>
+      <div class="t revela"><span class="sq" style="background:var(--b-red)">VF</span><b>Valeria Flórez</b><small>Modelo de datos</small></div>
+      <div class="t revela"><span class="sq" style="background:var(--b-yellow);color:#0b1020">SI</span><b>Sara Ibañez</b><small>Arquitectura y contenedores</small></div>
+      <div class="t revela"><span class="sq" style="background:#0b1020">VM</span><b>Víctor Mendoza</b><small>Funciones y procedimientos</small></div>
+      <div class="t revela"><span class="sq" style="background:#10b981">SM</span><b>Santiago Molina</b><small>Vistas y triggers</small></div>
     </div>
   </section>
 
-  <section class="wrap">
-    <div class="banda revela">
+  <section class="seccion2">
+    <article class="t cierre revela">
+      <div class="formas g" aria-hidden="true"><span class="bh-c bh-red"></span><span class="bh-s bh-yellow"></span><span class="bh-t bh-blue"></span></div>
       <h2>¿Listo para verlo funcionar?</h2>
       <p>Entre con la cuenta de demostración o cree la suya en menos de un minuto.</p>
-      <a class="btn btn-grande" href="/login?demo=1">Probar con usuario demo →</a>
-    </div>
+      <a class="btn btn-grande btn-blanco" href="/login?demo=1">Probar con usuario demo <i class="i" data-i="arrow"></i></a>
+    </article>
   </section>
 </main>
 
@@ -205,8 +183,9 @@
   <text x="96" y="125" style="font-family:var(--font);font-weight:800;font-size:96px;letter-spacing:-0.035em"><tspan fill="var(--txt)">raza</tspan><tspan fill="#6366F1">med</tspan></text>
   <g transform="translate(614, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgF)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
   <text x="45" y="160" style="font-family:var(--font);font-weight:600;font-size:16.5px;letter-spacing:0.145em" fill="var(--txt-2)">SISTEMA DE GESTIÓN Y TRAZABILIDAD CLÍNICA</text>
-</svg></div><br>Trazamed · Trazabilidad clínica integral · Bases de Datos 2424 · Universidad del Norte</footer>
+</svg></div><br>Trazamed · Sistema de gestión y trazabilidad clínica · Bases de Datos 2424 · Universidad del Norte</footer>
 
+<script src="/static/iconos.js?v=11"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
@@ -221,53 +200,32 @@
 
   var esc = function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var ini = function (n) { return n.split(" ").filter(Boolean).slice(0, 2).map(function (p) { return p[0]; }).join("").toUpperCase(); };
-  var COL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c6)", "var(--c7)", "var(--c8)", "var(--c5)"];
 
-  // iconos de línea por especialidad
-  var ICONOS = {
-    cardio: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/><path d="M5 12h3l2-3 3 6 2-3h4"/>',
-    orto: '<path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>',
-    pedia: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
-    derma: '<path d="M12 2.7 6.3 8.4a8 8 0 1 0 11.4 0z"/>',
-    gine: '<circle cx="12" cy="9" r="5"/><path d="M12 14v8M9 19h6"/>',
-    general: '<path d="M11 2v2M5 2v2M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
-    otro: '<path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/>'
-  };
-  function icono(nombre) {
-    var n = nombre.toLowerCase(), k = /cardi/.test(n) ? "cardio" : /orto/.test(n) ? "orto" : /pedi/.test(n) ? "pedia" : /derm/.test(n) ? "derma" : /gine/.test(n) ? "gine" : /general/.test(n) ? "general" : "otro";
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + ICONOS[k] + "</svg>";
-  }
-
-  // cifras y datos públicos
   function animar(el, fin) { var t0 = performance.now(); (function paso(t) { var p = Math.min(1, (t - t0) / 1100); el.textContent = Math.round(fin * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(paso); })(t0); }
   fetch("/auth/estadisticas").then(function (r) { return r.json(); }).then(function (d) {
-    document.querySelectorAll("#cifras [data-c]").forEach(function (b) { animar(b, d[b.dataset.c] || 0); });
-    document.querySelectorAll(".avatares [data-c]").forEach(function (b) { b.textContent = d[b.dataset.c]; });
+    document.querySelectorAll("[data-c]").forEach(function (b) { animar(b, d[b.dataset.c] || 0); });
   }).catch(function () {});
 
+  var TILE = ["", "t-azul", "", "t-rojo", "", "", "t-amarillo", ""];
   fetch("/auth/publico").then(function (r) { return r.json(); }).then(function (d) {
     $("#deptos").innerHTML = d.especialidades.map(function (e, i) {
-      return '<article class="depto vidrio revela' + (i === 0 ? " dest" : "") + '"><div class="depto-cab"><span class="n">' + String(i + 1).padStart(2, "0") + '</span><span class="depto-ico">' + icono(e.nombre) + '</span></div><h3>' + esc(e.nombre) + "</h3><p>" + esc(e.descripcion || "") + '</p><span class="depto-med">' + e.medicos + (e.medicos === 1 ? " médico" : " médicos") + "</span></article>";
+      return '<article class="t depto2 revela ' + (i === 0 ? "t-azul" : i === 4 ? "t-amarillo" : "") + '"><div class="depto2-cab"><span class="n">' + String(i + 1).padStart(2, "0") + '</span><span class="ib"><i class="i" data-i="' + iconoEspecialidad(e.nombre) + '"></i></span></div><h3>' + esc(e.nombre) + "</h3><p>" + esc(e.descripcion || "") + '</p><span class="depto2-med">' + e.medicos + (e.medicos === 1 ? " MÉDICO" : " MÉDICOS") + "</span></article>";
     }).join("");
-    $("#carrusel").innerHTML = d.medicos.map(function (m, i) {
-      return '<article class="doc vidrio"><div class="doc-foto" style="--c:' + COL[i % 8] + '"><span>' + esc(ini(m.nombre)) + '</span></div><b>' + esc(m.nombre) + "</b><small>" + esc(m.especialidad) + '</small><div class="doc-met"><span><b>' + m.atendidas + "</b> consultas</span></div><a class=\"btn btn-chico\" href=\"/login?demo=1\">Agendar</a></article>";
+    var colores = ["#3358ff", "#ff4d3d", "#ffc933", "#0b1020"];
+    $("#docs").innerHTML = d.medicos.slice(0, 8).map(function (m, i) {
+      var c = colores[i % 4], formas = ["<span class='bh-c'></span><span class='bh-t'></span>", "<span class='bh-s'></span><span class='bh-c'></span>", "<span class='bh-t'></span><span class='bh-s'></span>", "<span class='bh-c'></span><span class='bh-s'></span>"][i % 4];
+      return '<article class="t doc2 revela"><div class="doc2-foto" style="--c:' + c + '">' + formas + '<em>' + esc(ini(m.nombre)) + '</em></div><b>' + esc(m.nombre) + "</b><small>" + esc(m.especialidad) + '</small><div class="doc2-pie"><span>' + m.atendidas + ' CONSULTAS</span><a href="/login?demo=1" class="btn btn-chico">Agendar</a></div></article>';
     }).join("");
-    revelar();
+    window.pintarIconos(); revelar();
   }).catch(function () {});
 
-  var car = $("#carrusel");
-  $("#prev").onclick = function () { car.scrollBy({ left: -320, behavior: "smooth" }); };
-  $("#sig").onclick = function () { car.scrollBy({ left: 320, behavior: "smooth" }); };
-
-  // fechas del teléfono
   var dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], hoy = new Date(), ch = "";
   for (var i = 1; i <= 5; i++) { var f = new Date(hoy.getTime() + i * 864e5); ch += '<span class="' + (i === 2 ? "sel" : "") + '"><small>' + dias[f.getDay()] + "</small><b>" + f.getDate() + "</b></span>"; }
   $("#fechasMovil").innerHTML = ch;
   var d0 = new Date(hoy.getTime() + 864e5); document.querySelectorAll("[data-dia]").forEach(function (e) { e.textContent = dias[d0.getDay()] + ", " + d0.getDate(); });
 
-  // aparición al hacer scroll
-  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); } }); }, { threshold: .12 });
-  function revelar() { document.querySelectorAll(".revela:not(.visible)").forEach(function (e, i) { e.style.transitionDelay = (i % 4) * 80 + "ms"; io.observe(e); }); }
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); } }); }, { threshold: .1 });
+  function revelar() { document.querySelectorAll(".revela:not(.visible)").forEach(function (e, i) { e.style.transitionDelay = (i % 4) * 70 + "ms"; io.observe(e); }); }
   revelar();
 })();
 </script>

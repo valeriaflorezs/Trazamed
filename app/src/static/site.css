@@ -115,7 +115,7 @@ a { color: inherit; }
 .lado-centro p { opacity: .85; font-size: 16px; }
 .puntos { list-style: none; padding: 0; margin: 26px 0 0; display: grid; gap: 14px; }
 .puntos li { display: flex; gap: 12px; align-items: flex-start; opacity: .95; }
-.puntos li::before { content: "✓"; flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.puntos li::before { content: ""; flex-shrink: 0; width: 24px; height: 24px; border-radius: 4px; background: rgba(255,255,255,.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 13px no-repeat; }
 .acceso-form { display: grid; place-items: center; padding: 30px 24px; position: relative; }
 .acceso-tema { position: absolute; top: 20px; right: 20px; }
 .caja { width: min(430px, 100%); }

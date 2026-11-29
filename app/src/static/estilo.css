@@ -1,0 +1,110 @@
+/* =====================================================================
+   Trazamed · lenguaje visual mixto
+   Bento (módulos) + Bauhaus (geometría y color primario) + Utilitario (etiquetas
+   mono, datos densos, líneas finas) + Cybercore 3D (capas, neón, perspectiva)
+   + Vitromorfosis (superficies de vidrio). Sin cápsulas: esquinas rectas o casi.
+   Se carga al final y se impone sobre styles.css / site.css.
+   ===================================================================== */
+:root {
+  --r: 10px;
+  --ink: #0b1020;
+  --b-red: #ff4d3d; --b-yellow: #ffc933; --b-blue: #3358ff;
+  --neon: #22d3ee; --neon2: #a78bfa;
+  --hair: rgba(15,23,42,.16);
+}
+:root[data-tema="oscuro"] { --ink: #e2e8f0; --hair: rgba(255,255,255,.16); }
+
+/* ---------------------------------------------------------- iconos */
+.i, .ico-s { display: inline-flex; vertical-align: middle; }
+.i svg, .ico-s svg { width: 1.15em; height: 1.15em; }
+.btn .i svg, a .i svg { width: 16px; height: 16px; }
+
+/* ---------------------------------------------------------- formas: sin cápsulas */
+.card { border-radius: 12px; }
+.modal { border-radius: 14px; }
+.modal-fondo .modal { box-shadow: var(--shadow-lg), 8px 8px 0 color-mix(in srgb, var(--pri) 55%, transparent); }
+.btn { border-radius: 6px; font-weight: 700; letter-spacing: .01em; }
+.btn-chico { border-radius: 5px; }
+.btn-grande { border-radius: 8px; }
+input, select, textarea { border-radius: 6px; }
+.tabs { border-radius: 8px; } .tabs button { border-radius: 5px; font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.badge { border-radius: 3px; font: 600 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; padding: 5px 8px; }
+.badge::before { border-radius: 0; width: 6px; height: 6px; }
+.chip { border-radius: 3px; }
+.avatar, .avatar.sm { border-radius: 8px; }
+.fecha-caja { border-radius: 6px; }
+.insignia { border-radius: 3px; }
+.barra, .barra > div { border-radius: 0; } .barra { height: 6px; }
+.leyenda i { border-radius: 1px; }
+.nota { border-radius: 6px; border-left: 3px solid var(--pri); background: color-mix(in srgb, var(--pri) 9%, transparent); }
+.toast { border-radius: 8px; } .det-grid, .med-stats > div { border-radius: 8px; }
+.turno { border-radius: 6px; } .cal { border-radius: 10px; } .cal-ev { border-radius: 4px; }
+.topnav-in { border-radius: 14px; }
+.menu-lista { border-radius: 10px; } .menu a { border-radius: 7px; }
+.usuario-btn, .icon-btn { border-radius: 8px; } .usuario-menu { border-radius: 12px; }
+#dock { border-radius: 12px; } .pal { border-radius: 14px; } .pal-it { border-radius: 6px; }
+.demo-caja, .caja { border-radius: 14px; } .campo-ico input { border-radius: 8px; }
+.kpi-ico { border-radius: 0; }
+.kpi:nth-child(even) .kpi-ico { border-radius: 50%; }
+kbd { border-radius: 3px; }
+
+/* ---------------------------------------------------------- utilitario: etiquetas y datos */
+th, .campo label, .kpi-lab, .sec-tit, .det-grid > div > span, .p-tit, .leyenda, .depto .n, .sub-lab {
+  font-family: var(--mono); letter-spacing: .06em;
+}
+th { font-size: 10.5px; font-weight: 600; text-transform: uppercase; color: var(--txt-3); border-bottom: 1px solid var(--hair); }
+.campo label { font-size: 10.5px; text-transform: uppercase; font-weight: 600; color: var(--txt-2); }
+.kpi-lab { text-transform: uppercase; font-size: 11px; font-weight: 600; }
+.sec-tit { font-size: 11px; border-bottom: 1px solid var(--hair); padding-bottom: 6px; }
+.det-grid > div > span { font-size: 10px; text-transform: uppercase; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-family: var(--mono); font-weight: 700; padding-bottom: 10px; border-bottom: 1px solid var(--hair); margin-bottom: 14px; }
+.card-cab h2 { border: 0; padding: 0; margin: 0; }
+td, th { border-color: var(--hair); }
+.cabecera h1 { text-transform: none; letter-spacing: -.03em; }
+.cabecera p { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--txt-3); }
+.stock-aviso { border-left: 3px solid var(--warn); padding-left: 8px; font-family: var(--mono); font-size: 11px; }
+
+/* ---------------------------------------------------------- bauhaus: bloques y formas */
+.bh-c, .bh-s, .bh-t { display: inline-block; flex-shrink: 0; }
+.bh-c { border-radius: 50%; } .bh-s { border-radius: 0; } .bh-t { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.bh-red { background: var(--b-red); } .bh-yellow { background: var(--b-yellow); } .bh-blue { background: var(--b-blue); } .bh-ink { background: var(--ink); }
+
+/* ---------------------------------------------------------- bento en el panel */
+.bento-kpi { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; margin-bottom: 12px; }
+.bento-kpi > .kpi { grid-column: span 3; min-height: 112px; }
+.bento-kpi > .kpi:nth-child(1) { grid-column: span 6; background: linear-gradient(135deg, #312e81, #4f46e5 70%, #6366f1); color: #fff; border-color: rgba(255,255,255,.25); box-shadow: 8px 8px 0 var(--b-yellow); }
+.bento-kpi > .kpi:nth-child(1) .kpi-lab, .bento-kpi > .kpi:nth-child(1) .kpi-sub { color: rgba(255,255,255,.82); }
+.bento-kpi > .kpi:nth-child(1) .kpi-val { font-size: 46px; }
+.bento-kpi > .kpi:nth-child(1) .kpi-ico { background: rgba(255,255,255,.18); color: #fff; }
+.bento-kpi > .kpi:nth-child(4), .bento-kpi > .kpi:nth-child(5) { grid-column: span 6; }
+.kpi { transition: transform .25s, box-shadow .25s; transform-style: preserve-3d; }
+.kpi:hover { transform: perspective(900px) rotateX(3deg) rotateY(-3deg) translateY(-3px); }
+.g-2, .g-3 { gap: 12px; } .grid { gap: 12px; }
+@media (max-width: 1100px) { .bento-kpi > .kpi, .bento-kpi > .kpi:nth-child(n) { grid-column: span 6; } .bento-kpi > .kpi:nth-child(1) { grid-column: span 12; } }
+@media (max-width: 640px) { .bento-kpi > .kpi:nth-child(n) { grid-column: span 12; } }
+
+/* ---------------------------------------------------------- cybercore: neón y 3D */
+:root[data-tema="oscuro"] .card, :root[data-tema="oscuro"] .topnav-in { box-shadow: var(--glass-shadow), 0 0 0 1px rgba(34,211,238,.10); }
+:root[data-tema="oscuro"] .menu a.activo { box-shadow: 0 0 0 1px rgba(34,211,238,.6), 0 0 18px rgba(34,211,238,.35); }
+:root[data-tema="oscuro"] .btn:not(.btn-sec):not(.btn-texto) { box-shadow: 0 0 0 1px rgba(34,211,238,.35), 0 8px 24px rgba(99,102,241,.4); }
+.lab-card { transition: transform .3s, box-shadow .3s; transform-style: preserve-3d; }
+.lab-card:hover { transform: perspective(1000px) rotateX(2.5deg) rotateY(-2.5deg); box-shadow: 10px 10px 0 color-mix(in srgb, var(--neon) 55%, transparent), var(--glass-shadow); }
+.lab-out { background: #050914; color: #b6f3ff; border: 1px solid rgba(34,211,238,.35); border-radius: 6px; box-shadow: inset 0 0 30px rgba(34,211,238,.08); background-image: repeating-linear-gradient(0deg, rgba(34,211,238,.035) 0 1px, transparent 1px 3px); }
+.lab-out .ok { color: #5eead4; } .lab-out .no { color: #ff7b8a; } .lab-out .dim { color: #6b8cae; }
+.lab-num { border-radius: 0; background: var(--ink); color: var(--bg); }
+#dock { border: 1px solid rgba(34,211,238,.35); box-shadow: 0 0 40px rgba(34,211,238,.12), var(--shadow-lg); }
+
+/* ---------------------------------------------------------- logo oficial (global) */
+.marca-logo, .marca-web .logo { background: none !important; box-shadow: none !important; overflow: visible; }
+.marca-logo img, .marca-web .logo img { width: 100%; height: 100%; display: block; border-radius: 9px; filter: drop-shadow(0 6px 14px rgba(79,70,229,.35)); }
+.wm { width: 100%; height: auto; display: block; overflow: visible; }
+.wm-wrap { max-width: 420px; }
+
+.dock-tit { display: inline-flex; gap: 8px; align-items: center; font-family: var(--mono); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+.i.fl { margin: 0 4px; opacity: .6; } .i.fl svg { width: 12px; height: 12px; }
+.pal-it .i svg, .usuario-menu .i svg, .btn .i svg, .card h2 .i svg { width: 16px; height: 16px; }
+kbd .i svg { width: 11px; height: 11px; }
+.log-err { font-family: var(--mono); }
+.acceso-lado { border-radius: 0 18px 18px 0; } .caja { border-radius: 14px; }
+@media (max-width: 980px) { .acceso-lado { border-radius: 0 0 14px 14px; } }
+.volver { border-radius: 6px; } .puntos li::before { border-radius: 4px; }

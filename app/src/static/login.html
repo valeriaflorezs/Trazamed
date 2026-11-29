@@ -8,7 +8,8 @@
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
   <link rel="stylesheet" href="/static/styles.css?v=10">
   <link rel="stylesheet" href="/static/site.css?v=10">
-  <link rel="stylesheet" href="/static/landing.css?v=10">
+  <link rel="stylesheet" href="/static/landing.css?v=11">
+  <link rel="stylesheet" href="/static/estilo.css?v=11">
 </head>
 <body class="site">
 <div class="acceso">
@@ -83,7 +84,7 @@
       </form>
 
       <div class="demo-caja" id="demoCaja">
-        <b>🧪 Cuenta de demostración (ficticia)</b>
+        <b><i class="i" data-i="flask"></i> Cuenta de demostración (ficticia)</b>
         <div class="sub" style="font-size:13.5px">Usuario <code>demo</code> · Contraseña <code>Demo2026!</code><br>Perfil administrador, con datos de prueba.</div>
         <button class="btn btn-sec" type="button" id="usarDemo">Entrar con la cuenta demo</button>
       </div>
@@ -92,6 +93,7 @@
   </section>
 </div>
 
+<script src="/static/iconos.js?v=11"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
