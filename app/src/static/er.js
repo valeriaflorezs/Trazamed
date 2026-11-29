@@ -37,7 +37,7 @@
 
   function dibujar(cont, modelo, opc) {
     opc = opc || {};
-    var tablas = modelo.tablas.filter(function (t) { return t.nombre !== "usuario"; }), mapa = {};
+    var tablas = modelo.tablas.filter(function (t) { return t.nombre !== "usuario" && t.nombre !== "limite_intentos"; }), mapa = {};
     tablas.forEach(function (t) { mapa[t.nombre] = t; });
     var colocadas = {}, cols = ORDEN.map(function (c) { return c.filter(function (n) { if (mapa[n]) { colocadas[n] = 1; return true; } }); }).filter(function (c) { return c.length; });
     var extra = tablas.filter(function (t) { return !colocadas[t.nombre]; }).map(function (t) { return t.nombre; });

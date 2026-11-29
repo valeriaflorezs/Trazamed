@@ -91,19 +91,49 @@ def _abrir_sesion(request: Request, response: Response, u: dict, recordar: bool)
 
 
 # ------------------------------------------------------------------ límite de intentos
-_intentos: dict[str, list[float]] = {}
+# Los contadores viven en PostgreSQL (tabla UNLOGGED) y no en memoria: en la nube pueden correr varias
+# instancias de la API y cada una tendría su propio contador, multiplicando el límite real.
+_intentos: dict[str, list[float]] = {}  # respaldo en memoria si la BD no responde
+
+DDL_LIMITE = """
+CREATE UNLOGGED TABLE IF NOT EXISTS limite_intentos (
+    clave    TEXT        NOT NULL,
+    momento  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_limite_intentos ON limite_intentos (clave, momento)"""
 
 
 def _limitar(clave: str, maximo: int, ventana: int) -> None:
-    ahora = time.time()
-    if len(_intentos) > 5000:  # evita que el diccionario crezca sin límite
-        for k in [k for k, v in _intentos.items() if not v or ahora - v[-1] > 3600]:
-            _intentos.pop(k, None)
-    lista = [t for t in _intentos.get(clave, []) if ahora - t < ventana]
-    if len(lista) >= maximo:
-        raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
-    lista.append(ahora)
-    _intentos[clave] = lista
+    try:
+        fila = consultar_uno(
+            "SELECT count(*) AS n FROM limite_intentos WHERE clave = %s AND momento > now() - make_interval(secs => %s)",
+            (clave, ventana),
+        )
+        if fila["n"] >= maximo:
+            raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
+        ejecutar("INSERT INTO limite_intentos (clave) VALUES (%s)", (clave,))
+        if secrets.randbelow(50) == 0:  # limpieza ocasional
+            ejecutar("DELETE FROM limite_intentos WHERE momento < now() - interval '1 hour'")
+    except HTTPException:
+        raise
+    except Exception:  # BD caída o tabla ausente: no dejar la app sin límite
+        ahora = time.time()
+        if len(_intentos) > 5000:
+            for k in [k for k, v in _intentos.items() if not v or ahora - v[-1] > 3600]:
+                _intentos.pop(k, None)
+        lista = [t for t in _intentos.get(clave, []) if ahora - t < ventana]
+        if len(lista) >= maximo:
+            raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
+        lista.append(ahora)
+        _intentos[clave] = lista
+
+
+def _olvidar(clave: str) -> None:
+    _intentos.pop(clave, None)
+    try:
+        ejecutar("DELETE FROM limite_intentos WHERE clave = %s", (clave,))
+    except Exception:
+        pass
 
 
 def _ip(request: Request) -> str:
@@ -148,6 +178,8 @@ CREATE TABLE IF NOT EXISTS usuario (
 def asegurar_usuarios() -> None:
     """Crea la tabla `usuario` si falta (también en bases ya existentes) y el usuario ficticio de demostración."""
     ejecutar(DDL_USUARIO)
+    for sentencia in DDL_LIMITE.split(";\n"):
+        ejecutar(sentencia)
     if not consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (DEMO_USUARIO,)):
         ejecutar(
             "INSERT INTO usuario (usuario, nombre, email, clave_hash, rol, es_demo) VALUES (%s, %s, %s, %s, 'ADMIN', TRUE)",
@@ -179,7 +211,8 @@ def registro(datos: Registro, request: Request, response: Response):
 def login(datos: Ingreso, request: Request, response: Response):
     nombre = datos.usuario.strip().lower()
     _limitar(f"login:{_ip(request)}:{nombre}", 6, 300)
-    _limitar(f"login-usuario:{nombre}", 40, 900)  # tope global por cuenta (ataques distribuidos)
+    if nombre != DEMO_USUARIO:  # la clave de la demo es pública: no hay nada que forzar y así nadie puede bloquearla
+        _limitar(f"login-usuario:{nombre}", 30, 900)  # tope global por cuenta (ataques distribuidos)
     u = consultar_uno("SELECT * FROM usuario WHERE usuario = %s OR lower(email) = %s", (nombre, nombre))
     ok = verificar(datos.clave, u["clave_hash"] if u else HASH_FALSO)
     if not (u and ok):
@@ -187,7 +220,7 @@ def login(datos: Ingreso, request: Request, response: Response):
     ejecutar("UPDATE usuario SET ultimo_ingreso = now() WHERE id_usuario = %s", (u["id_usuario"],))
     if f"${ITER}$" not in u["clave_hash"]:  # hash con menos iteraciones: se actualiza con la clave que acaba de validarse
         ejecutar("UPDATE usuario SET clave_hash = %s WHERE id_usuario = %s", (hashear(datos.clave), u["id_usuario"]))
-    _intentos.pop(f"login:{_ip(request)}:{nombre}", None)
+    _olvidar(f"login:{_ip(request)}:{nombre}")
     return _abrir_sesion(request, response, u, datos.recordar)
 
 

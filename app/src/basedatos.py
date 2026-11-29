@@ -33,7 +33,7 @@ MAX_FILAS = 500
 TIMEOUT = "8s"
 PERMITIDAS = {"select", "with", "explain", "show", "values", "table"}
 BLOQUEO = re.compile(
-    r"\b(usuario|pg_authid|pg_shadow|pg_user|pg_roles|pg_auth_members|pg_stat_activity|pg_stat_ssl|pg_hba_file_rules"
+    r"\b(usuario|limite_intentos|pg_authid|pg_shadow|pg_user|pg_roles|pg_auth_members|pg_stat_activity|pg_stat_ssl|pg_hba_file_rules"
     r"|pg_read_\w*|pg_ls_\w*|pg_stat_file|pg_file_\w*|pg_logdir_ls|lo_\w+|dblink\w*|copy|set_config|pg_sleep_for"
     r"|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile|pg_switch_wal|pg_promote"
     r"|\w*_to_xml\w*|xpath\w*|current_setting)\b",
@@ -58,7 +58,8 @@ def asegurar_rol_lectura() -> None:
             conn.execute(f"GRANT USAGE ON SCHEMA public TO {ROL}")
             conn.execute(f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {ROL}")
             conn.execute(f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {ROL}")
-            conn.execute("REVOKE ALL ON TABLE usuario FROM " + ROL)
+            for privada in ("usuario", "limite_intentos"):
+                conn.execute(f"REVOKE ALL ON TABLE {privada} FROM {ROL}")
             conn.execute(f"SET LOCAL ROLE {ROL}")  # comprobación: la sesión puede asumir el rol
             if conn.execute("SELECT has_table_privilege(current_user, 'usuario', 'SELECT') AS p").fetchone()["p"]:
                 raise RuntimeError("el rol de lectura todavía puede leer la tabla usuario")
@@ -154,7 +155,7 @@ def esquema():
            FROM pg_class c
            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
            LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
-           WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+           WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname <> 'limite_intentos'
            ORDER BY c.relname, a.attnum"""
     )
     cons = consultar(
