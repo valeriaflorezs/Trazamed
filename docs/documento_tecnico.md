@@ -1,6 +1,6 @@
 # SIGEC: Sistema Integral de Gestión de Citas
 **Proyecto final, Bases de Datos (curso 2424), Universidad del Norte**
-Integrantes: _completar_
+Integrantes: Andrés Parejo, Valeria Flórez, Sara Ibañez, Víctor Mendoza y Santiago Molina
 
 ---
 
@@ -19,7 +19,7 @@ de datos**, así se cumplen siempre, sin importar qué aplicación escriba en la
 
 **Alcance:** agendamiento validado, atención de citas (diagnóstico, fórmula y pago),
 cancelación e inasistencia, control de inventario, auditoría y reportes gerenciales.
-Quedan fuera la autenticación de usuarios y la historia clínica completa.
+Quedan fuera la autenticación individual de usuarios (la interfaz solo identifica al operador para la auditoría) y la historia clínica completa.
 
 ## 2. Modelo entidad-relación
 
@@ -89,7 +89,8 @@ Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
 | | indicaciones | VARCHAR(255) | | Posología |
 | pago | id_pago | SERIAL | PK | Identificador |
 | | id_cita | INT | FK → cita, UNIQUE | Cita pagada |
-| | valor | NUMERIC(12,2) | ≥ 0 | Valor cobrado |
+| | valor | NUMERIC(12,2) | ≥ 0 | Total cobrado (consulta + medicamentos) |
+| | valor_medicamentos | NUMERIC(12,2) | ≥ 0, DEFAULT 0 | Parte del total que corresponde a lo recetado |
 | | metodo | VARCHAR(15) | EFECTIVO/TARJETA/TRANSFERENCIA/EPS | Medio de pago |
 | | fecha_pago | TIMESTAMP | DEFAULT now() | Fecha del pago |
 | auditoria_cita | id_auditoria | BIGSERIAL | PK | Identificador |
@@ -98,6 +99,7 @@ Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
 | | estado_anterior, estado_nuevo | VARCHAR(12) | | Cambio de estado |
 | | fecha_anterior, fecha_nueva | TIMESTAMP | | Cambio de fecha |
 | | usuario_bd | VARCHAR(63) | DEFAULT current_user | Usuario de BD |
+| | usuario_app | VARCHAR(80) | NULL | Operador de la aplicación (lo envía la API con `set_config`) |
 | | fecha_evento | TIMESTAMP | DEFAULT now() | Momento del cambio |
 
 ## 4. Arquitectura
@@ -126,7 +128,8 @@ Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
 | Nombre | Justificación y transacciones |
 |---|---|
 | `sp_agendar_cita` | Valida que el paciente exista, la disponibilidad del médico y que el paciente no tenga otra cita cruzada. Bloquea la fila del médico con `FOR UPDATE` para que dos agendamientos simultáneos no tomen el mismo turno. Devuelve el id creado (parámetro `INOUT`). |
-| `sp_atender_cita` | Registra la consulta, la fórmula (cada línea dispara el descuento de stock), el pago y el cambio de estado como **una sola unidad atómica**. El bloque `BEGIN … EXCEPTION` actúa como `SAVEPOINT`: si falla cualquier paso (por ejemplo, stock insuficiente), se revierte todo y el error se relanza. La API hace `COMMIT` solo si el `CALL` termina bien. |
+| `sp_atender_cita` | Registra la consulta, la fórmula (cada línea dispara el descuento de stock), el pago (valor de la especialidad **más** cantidad × precio de lo recetado) y el cambio de estado como **una sola unidad atómica**; no permite atender citas de un día que aún no llega. El bloque `BEGIN … EXCEPTION` actúa como `SAVEPOINT`: si falla cualquier paso (por ejemplo, stock insuficiente), se revierte todo y el error se relanza. La API hace `COMMIT` solo si el `CALL` termina bien. |
+| `sp_registrar_medico` | Alta de un médico y de sus 10 franjas de horario (L–V, 08–12 y 14–18) en **una sola transacción**: si falla el documento o la especialidad, no queda un médico sin horario. |
 | `sp_cambiar_estado_cita` | Centraliza las transiciones de estado: solo las citas PROGRAMADAS pasan a CANCELADA o NO_ASISTIO, y la inasistencia solo se marca si la hora ya pasó. Bloquea la cita con `FOR UPDATE`. |
 
 ### Vistas
@@ -139,7 +142,7 @@ Son 10 tablas: 9 del negocio y 1 de auditoría (`docs/diagrama_er.png`).
 ### Triggers
 | Nombre | Tipo | Justificación |
 |---|---|---|
-| `trg_auditoria_cita` | AFTER INSERT/UPDATE/DELETE | **Auditoría**: guarda cada creación, cambio de estado o de fecha, con usuario y momento. Funciona aunque el cambio no pase por la API. |
+| `trg_auditoria_cita` | AFTER INSERT/UPDATE/DELETE | **Auditoría**: guarda cada creación, cambio de estado o de fecha, con el operador de la aplicación (`usuario_app`), el usuario de la BD y el momento. Funciona aunque el cambio no pase por la API (entonces `usuario_app` queda vacío y `usuario_bd` identifica quién escribió). |
 | `trg_validar_cita` | BEFORE INSERT/UPDATE | **Validación**: impide citas en el pasado y cambios de estado sobre citas ya cerradas. |
 | `trg_descontar_stock` | BEFORE INSERT en formula_detalle | **Actualización automática**: descuenta el inventario al recetar y aborta si no hay existencias, lo que hace que `sp_atender_cita` revierta toda la atención. |
 

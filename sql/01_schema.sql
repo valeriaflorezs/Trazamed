@@ -78,9 +78,11 @@ CREATE TABLE cita (
     fecha_creacion  TIMESTAMP    NOT NULL DEFAULT now()
 );
 
--- Un médico no puede tener dos citas activas que empiecen a la misma hora.
+-- Un médico no puede tener dos citas que ocupen el mismo turno. Solo cuentan las
+-- PROGRAMADAS y ATENDIDAS (igual que fn_medico_disponible): una cita cancelada o
+-- con inasistencia libera el turno.
 CREATE UNIQUE INDEX ux_cita_medico_fecha
-    ON cita (id_medico, fecha_hora) WHERE estado <> 'CANCELADA';
+    ON cita (id_medico, fecha_hora) WHERE estado IN ('PROGRAMADA', 'ATENDIDA');
 CREATE INDEX ix_cita_paciente ON cita (id_paciente);
 CREATE INDEX ix_cita_fecha    ON cita (fecha_hora);
 
@@ -120,11 +122,14 @@ CREATE TABLE formula_detalle (
 
 -- ---------------------------------------------------------------------
 -- Pago de la cita (una cita atendida genera exactamente un pago).
+-- valor = valor de la consulta + valor_medicamentos (cantidad x precio_unitario
+-- de lo recetado), calculado por sp_atender_cita.
 -- ---------------------------------------------------------------------
 CREATE TABLE pago (
     id_pago     SERIAL        PRIMARY KEY,
     id_cita     INT           NOT NULL UNIQUE REFERENCES cita (id_cita) ON DELETE RESTRICT,
     valor       NUMERIC(12,2) NOT NULL CHECK (valor >= 0),
+    valor_medicamentos NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (valor_medicamentos >= 0),
     metodo      VARCHAR(15)   NOT NULL
         CHECK (metodo IN ('EFECTIVO', 'TARJETA', 'TRANSFERENCIA', 'EPS')),
     fecha_pago  TIMESTAMP     NOT NULL DEFAULT now()
@@ -143,6 +148,7 @@ CREATE TABLE auditoria_cita (
     fecha_anterior   TIMESTAMP,
     fecha_nueva      TIMESTAMP,
     usuario_bd       VARCHAR(63)  NOT NULL DEFAULT current_user,
+    usuario_app      VARCHAR(80),   -- operador identificado por la API (sigec.usuario)
     fecha_evento     TIMESTAMP    NOT NULL DEFAULT now()
 );
 CREATE INDEX ix_auditoria_cita ON auditoria_cita (id_cita);

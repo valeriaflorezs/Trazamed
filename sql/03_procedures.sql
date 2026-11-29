@@ -72,7 +72,7 @@ $$;
 --   1. crea la consulta (diagnóstico),
 --   2. registra la fórmula médica (el trigger trg_descontar_stock descuenta
 --      el inventario y falla si no hay existencias),
---   3. genera el pago con el valor de la especialidad,
+--   3. genera el pago: valor de la especialidad + medicamentos recetados,
 --   4. cambia el estado de la cita a ATENDIDA.
 -- Si cualquier paso falla (por ejemplo, stock insuficiente), se deshace TODO.
 -- p_medicamentos es un arreglo JSON:
@@ -90,12 +90,14 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_estado  VARCHAR(12);
+    v_fecha   TIMESTAMP;
     v_valor   NUMERIC(12,2);
+    v_meds    NUMERIC(12,2);
     v_item    JSONB;
 BEGIN
     -- Bloquea la cita para que nadie la cancele o atienda en paralelo.
-    SELECT c.estado, e.valor_consulta
-      INTO v_estado, v_valor
+    SELECT c.estado, c.fecha_hora, e.valor_consulta
+      INTO v_estado, v_fecha, v_valor
     FROM cita c
     JOIN medico m       ON m.id_medico = c.id_medico
     JOIN especialidad e ON e.id_especialidad = m.id_especialidad
@@ -108,6 +110,13 @@ BEGIN
 
     IF v_estado <> 'PROGRAMADA' THEN
         RAISE EXCEPTION 'La cita % no se puede atender porque su estado es %', p_id_cita, v_estado
+            USING ERRCODE = 'P0001';
+    END IF;
+
+    -- No se atiende una cita de un día que aún no llega.
+    IF v_fecha::DATE > CURRENT_DATE THEN
+        RAISE EXCEPTION 'La cita % es el %: no se puede atender antes de su fecha',
+            p_id_cita, to_char(v_fecha, 'YYYY-MM-DD HH24:MI')
             USING ERRCODE = 'P0001';
     END IF;
 
@@ -128,8 +137,15 @@ BEGIN
             );
         END LOOP;
 
-        INSERT INTO pago (id_cita, valor, metodo)
-        VALUES (p_id_cita, v_valor, p_metodo_pago);
+        -- Se cobra la consulta más los medicamentos recetados (cantidad x precio).
+        SELECT COALESCE(SUM(fd.cantidad * md.precio_unitario), 0)
+          INTO v_meds
+        FROM formula_detalle fd
+        JOIN medicamento md ON md.id_medicamento = fd.id_medicamento
+        WHERE fd.id_consulta = p_id_consulta;
+
+        INSERT INTO pago (id_cita, valor, valor_medicamentos, metodo)
+        VALUES (p_id_cita, v_valor + v_meds, v_meds, p_metodo_pago);
 
         UPDATE cita SET estado = 'ATENDIDA' WHERE id_cita = p_id_cita;
     EXCEPTION
@@ -182,5 +198,35 @@ BEGIN
     END IF;
 
     UPDATE cita SET estado = p_nuevo_estado WHERE id_cita = p_id_cita;
+END;
+$$;
+
+-- ---------------------------------------------------------------------
+-- sp_registrar_medico
+-- Da de alta un médico y su horario estándar (lunes a viernes, 08-12 y 14-18)
+-- en UNA sola transacción: si algo falla (documento duplicado, especialidad
+-- inexistente...) no queda ni el médico ni medio horario.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE sp_registrar_medico(
+    p_documento        VARCHAR,
+    p_nombres          VARCHAR,
+    p_apellidos        VARCHAR,
+    p_registro_medico  VARCHAR,
+    p_email            VARCHAR,
+    p_telefono         VARCHAR,
+    p_id_especialidad  INT,
+    INOUT p_id_medico  INT DEFAULT NULL
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO medico (documento, nombres, apellidos, registro_medico, email, telefono, id_especialidad)
+    VALUES (p_documento, p_nombres, p_apellidos, p_registro_medico, p_email, p_telefono, p_id_especialidad)
+    RETURNING id_medico INTO p_id_medico;
+
+    INSERT INTO horario_medico (id_medico, dia_semana, hora_inicio, hora_fin)
+    SELECT p_id_medico, d.dia, t.ini, t.fin
+    FROM generate_series(1, 5) AS d(dia)
+    CROSS JOIN (VALUES (TIME '08:00', TIME '12:00'), (TIME '14:00', TIME '18:00')) AS t(ini, fin);
 END;
 $$;

@@ -5,28 +5,33 @@
 -- ---------------------------------------------------------------------
 -- trg_auditoria_cita  (AUDITORÍA)
 -- Registra en auditoria_cita cada cita creada y cada cambio de estado o de
--- fecha. Justificación: trazabilidad, para saber quién y cuándo canceló o
--- reprogramó una cita, aunque el cambio se haga fuera de la API.
+-- fecha. Justificación: trazabilidad. Guarda el operador de la aplicación
+-- (usuario_app, enviado por la API) y el usuario de la BD (usuario_bd), así se
+-- sabe quién y cuándo canceló o reprogramó, incluso si escribieron por psql.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_trg_auditoria_cita()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
+DECLARE
+    -- Operador que la API declara con set_config('sigec.usuario', ..., true);
+    -- si la escritura viene de fuera de la API (psql), queda NULL.
+    v_app VARCHAR(80) := NULLIF(current_setting('sigec.usuario', true), '');
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        INSERT INTO auditoria_cita (id_cita, operacion, estado_nuevo, fecha_nueva)
-        VALUES (NEW.id_cita, 'INSERT', NEW.estado, NEW.fecha_hora);
+        INSERT INTO auditoria_cita (id_cita, operacion, estado_nuevo, fecha_nueva, usuario_app)
+        VALUES (NEW.id_cita, 'INSERT', NEW.estado, NEW.fecha_hora, v_app);
 
     ELSIF TG_OP = 'UPDATE'
           AND (NEW.estado IS DISTINCT FROM OLD.estado
                OR NEW.fecha_hora IS DISTINCT FROM OLD.fecha_hora) THEN
         INSERT INTO auditoria_cita (id_cita, operacion, estado_anterior, estado_nuevo,
-                                    fecha_anterior, fecha_nueva)
-        VALUES (NEW.id_cita, 'UPDATE', OLD.estado, NEW.estado, OLD.fecha_hora, NEW.fecha_hora);
+                                    fecha_anterior, fecha_nueva, usuario_app)
+        VALUES (NEW.id_cita, 'UPDATE', OLD.estado, NEW.estado, OLD.fecha_hora, NEW.fecha_hora, v_app);
 
     ELSIF TG_OP = 'DELETE' THEN
-        INSERT INTO auditoria_cita (id_cita, operacion, estado_anterior, fecha_anterior)
-        VALUES (OLD.id_cita, 'DELETE', OLD.estado, OLD.fecha_hora);
+        INSERT INTO auditoria_cita (id_cita, operacion, estado_anterior, fecha_anterior, usuario_app)
+        VALUES (OLD.id_cita, 'DELETE', OLD.estado, OLD.fecha_hora, v_app);
         RETURN OLD;
     END IF;
 

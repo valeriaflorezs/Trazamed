@@ -1,115 +1,151 @@
 /* =====================================================================
-   SIGEC - interfaz web (JavaScript sin dependencias)
+   SIGEC · interfaz web (JavaScript puro, sin dependencias ni build)
    Consume la API REST del mismo contenedor.
+   Extras: tema claro/oscuro, paleta Ctrl+K, calendario semanal, gráficos SVG,
+   registro en vivo de los objetos PostgreSQL que ejecuta cada acción y
+   Laboratorio BD para demostrar reglas de negocio, rollback y auditoría.
    ===================================================================== */
 
 // ------------------------------------------------------------- utilidades
-const $ = (sel, el = document) => el.querySelector(sel);
-const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const DIAS = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const DIAS_C = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const ESTADOS = { PROGRAMADA: "Programada", ATENDIDA: "Atendida", CANCELADA: "Cancelada", NO_ASISTIO: "No asistió" };
+const COL_EST = { PROGRAMADA: "var(--pri)", ATENDIDA: "var(--ok)", CANCELADA: "#94a3b8", NO_ASISTIO: "var(--err)" };
+const COLORES = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)", "var(--c8)"];
 
 const dinero = (v) => "$ " + Number(v || 0).toLocaleString("es-CO", { maximumFractionDigits: 0 });
-const fecha = (s) => { if (!s) return ""; const d = new Date(s); return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`; };
-const hora = (s) => s ? new Date(s).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: true }) : "";
+const dineroC = (v) => { v = Number(v || 0); return v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + v; };
+const D = (s) => new Date(s);
+const fecha = (s) => { if (!s) return ""; const d = D(s); return `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`; };
+const hora = (s) => s ? D(s).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit", hour12: true }) : "";
 const fechaHora = (s) => s ? `${fecha(s)} · ${hora(s)}` : "";
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const mismoDia = (a, b) => iso(a) === iso(b);
 const iniciales = (n) => n.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
-const edad = (fn) => { const h = new Date(), n = new Date(fn + "T00:00"); let e = h.getFullYear() - n.getFullYear(); if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) e--; return e; };
-const badge = (estado) => `<span class="badge b-${estado}">${esc(ESTADOS[estado] || estado)}</span>`;
-const COLORES = ["#1565c0", "#00a39a", "#7b5cd6", "#d98a00", "#d64545", "#2e7d32", "#c2185b", "#0277bd"];
+const nombreCompleto = (x) => `${x.nombres} ${x.apellidos}`;
+const badge = (e) => `<span class="badge b-${e}">${esc(ESTADOS[e] || e)}</span>`;
+const avatar = (txt, i, cls = "") => `<div class="avatar ${cls}" style="background:${COLORES[i % 8]}">${esc(iniciales(txt))}</div>`;
+const relativo = (s) => {
+  const d = D(s), h = new Date(), dd = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
+  return dd === 0 ? "Hoy" : dd === 1 ? "Mañana" : dd === -1 ? "Ayer" : fecha(s);
+};
+function lunesDe(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function sumarDias(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function proximoDiaHabil() { let d = sumarDias(new Date(), 1); while (d.getDay() === 0) d = sumarDias(d, 1); return iso(d); }
+const vacio = (txt, ico = "M3 7h18M5 7v12h14V7M9 11h6") => `<div class="vacio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${ico}"/></svg>${txt}</div>`;
 
-function proximoDiaHabil() {
-  const d = new Date(); d.setDate(d.getDate() + 1);
-  while (d.getDay() === 0) d.setDate(d.getDate() + 1);
-  return iso(d);
+// --------------------------------------------- objetos de BD por endpoint
+const OBJ = (t, n) => `<span class="chip ${t}">${n}</span>`;
+function objetosBD(metodo, ruta) {
+  const r = ruta.split("?")[0];
+  const o = [];
+  if (metodo === "POST" && r === "/citas") o.push(["sp", "sp_agendar_cita"], ["fn", "fn_medico_disponible"], ["trg", "trg_validar_cita"], ["trg", "trg_auditoria_cita"]);
+  else if (/\/citas\/\d+\/atender/.test(r)) o.push(["sp", "sp_atender_cita"], ["trg", "trg_descontar_stock"], ["trg", "trg_auditoria_cita"]);
+  else if (/\/citas\/\d+\/(cancelar|inasistencia)/.test(r)) o.push(["sp", "sp_cambiar_estado_cita"], ["trg", "trg_validar_cita"], ["trg", "trg_auditoria_cita"]);
+  else if (/\/citas\/\d+\/auditoria/.test(r) || r === "/reportes/auditoria") o.push(["tbl", "auditoria_cita"]);
+  else if (/\/citas\/\d+\/consulta/.test(r)) o.push(["tbl", "consulta"], ["tbl", "formula_detalle"]);
+  else if (r.startsWith("/citas") || /\/(historial|agenda)$/.test(r)) o.push(["vw", "vw_agenda_detallada"], ["fn", "fn_edad_paciente"]);
+  else if (/turnos-libres|disponibilidad/.test(r)) o.push(["fn", "fn_medico_disponible"]);
+  else if (/facturado/.test(r)) o.push(["fn", "fn_total_facturado"]);
+  else if (/\/edad/.test(r)) o.push(["fn", "fn_edad_paciente"]);
+  else if (r === "/reportes/medicos") o.push(["vw", "vw_resumen_medico"]);
+  else if (r === "/reportes/inventario") o.push(["vw", "vw_inventario_medicamentos"]);
+  else if (r.startsWith("/reportes/serie") || r.startsWith("/reportes/ocup")) o.push(["vw", "vw_agenda_detallada"]);
+  else if (r.startsWith("/buscar")) o.push(["vw", "vw_agenda_detallada"], ["tbl", "paciente"], ["tbl", "medico"]);
+  else if (r.startsWith("/health")) return "";
+  else { const t = r.split("/")[1]; if (t) o.push(["tbl", ({ pacientes: "paciente", medicos: "medico", medicamentos: "medicamento", especialidades: "especialidad", horarios: "horario_medico" })[t] || t]); }
+  return o.map(([t, n]) => OBJ(t, n)).join("");
+}
+const LOG = [];
+function registrar(entrada) {
+  LOG.unshift(entrada); if (LOG.length > 60) LOG.pop();
+  const lista = $("#dock-lista"); if (!lista) return;
+  const el = document.createElement("div"); el.className = "log";
+  el.innerHTML = `<div class="l1"><span class="met ${entrada.metodo}">${entrada.metodo}</span><span>${esc(entrada.ruta.length > 38 ? entrada.ruta.slice(0, 38) + "…" : entrada.ruta)}</span>
+    <span class="${entrada.ok ? "st-ok" : "st-err"}">${entrada.status}</span><span class="ms">${entrada.ms} ms</span></div>
+    <div>${entrada.objs}</div>${entrada.error ? `<div class="log-err">⛔ ${esc(entrada.error)}</div>` : ""}`;
+  lista.prepend(el); while (lista.children.length > 60) lista.lastChild.remove();
 }
 
 async function api(ruta, opciones = {}) {
-  const resp = await fetch(ruta, {
-    ...opciones,
-    headers: { "Content-Type": "application/json" },
-    body: opciones.body ? JSON.stringify(opciones.body) : undefined,
-  });
-  if (resp.status === 204) return null;
-  const datos = await resp.json().catch(() => null);
+  const metodo = (opciones.method || "GET").toUpperCase(), t0 = performance.now();
+  let resp, datos = null;
+  try {
+    resp = await fetch(ruta, { ...opciones, headers: { "Content-Type": "application/json", "X-Usuario": encodeURIComponent(operador()) }, body: opciones.body ? JSON.stringify(opciones.body) : undefined });
+    if (resp.status !== 204) datos = await resp.json().catch(() => null);
+  } catch (e) { registrar({ metodo, ruta, status: "red", ok: false, ms: 0, objs: "", error: "Sin conexión con la API" }); throw new Error("Sin conexión con la API"); }
+  const ms = Math.round(performance.now() - t0);
+  let msg = "";
   if (!resp.ok) {
-    let msg = datos?.detalle || datos?.detail || `Error ${resp.status}`;
-    if (Array.isArray(msg)) msg = msg.map((e) => `${e.loc?.slice(-1)[0]}: ${e.msg}`).join(" · ");
-    throw new Error(msg);
+    const det = datos?.error?.mensaje || datos?.detalle || datos?.detail;
+    msg = Array.isArray(det) ? det.map((e) => `${e.loc?.slice(-1)[0]}: ${e.msg}`).join(" · ") : (det || `Error ${resp.status}`);
   }
+  if (!ruta.startsWith("/health")) registrar({ metodo, ruta, status: resp.status, ok: resp.ok, ms, objs: objetosBD(metodo, ruta), error: msg });
+  if (!resp.ok) { const err = new Error(msg); err.status = resp.status; throw err; }
   return datos;
 }
 
-function toast(msg, tipo = "ok") {
+function toast(msg, tipo = "ok", extra = "") {
   const t = document.createElement("div");
   t.className = `toast ${tipo}`;
-  t.textContent = msg;
+  t.innerHTML = `<b>${tipo === "error" ? "No se pudo completar" : tipo === "info" ? "Información" : "Listo"}</b>${esc(msg)}${extra ? `<div style="margin-top:6px">${extra}</div>` : ""}`;
   $("#toasts").appendChild(t);
-  setTimeout(() => t.remove(), tipo === "error" ? 6500 : 3500);
+  setTimeout(() => t.remove(), tipo === "error" ? 7000 : 4500);
 }
 
+// ------------------------------------------------------------- tooltip global
+document.addEventListener("mousemove", (e) => {
+  const el = e.target.closest?.("[data-tip]"), tip = $("#tip");
+  if (!el) { tip.style.opacity = 0; return; }
+  tip.innerHTML = el.dataset.tip; tip.style.opacity = 1;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 250) + "px"; tip.style.top = e.clientY + 16 + "px";
+});
+
 // ------------------------------------------------------------- modales
-function abrirModal({ titulo, cuerpo, pie = "", grande = false }) {
+function abrirModal({ titulo, cuerpo, pie = "", grande = false, clase = "" }) {
   const fondo = document.createElement("div");
   fondo.className = "modal-fondo";
-  fondo.innerHTML = `
-    <div class="modal ${grande ? "grande" : ""}">
-      <div class="modal-cab"><h3>${titulo}</h3><button class="cerrar" title="Cerrar">&times;</button></div>
-      <div class="modal-cuerpo">${cuerpo}</div>
-      ${pie ? `<div class="modal-pie">${pie}</div>` : ""}
-    </div>`;
-  const cerrar = () => fondo.remove();
+  fondo.innerHTML = `<div class="modal ${grande ? "grande" : ""} ${clase}" role="dialog" aria-modal="true" aria-label="${esc(String(titulo).replace(/<[^>]+>/g, ""))}">
+      <div class="modal-cab"><h3>${titulo}</h3><button class="cerrar" aria-label="Cerrar">&times;</button></div>
+      <div class="modal-cuerpo">${cuerpo}</div>${pie ? `<div class="modal-pie">${pie}</div>` : ""}</div>`;
+  const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", esc_); };
+  const esc_ = (e) => { if (e.key === "Escape" && $("#modales").lastElementChild === fondo) cerrar(); };
+  document.addEventListener("keydown", esc_);
   fondo.addEventListener("mousedown", (e) => { if (e.target === fondo) cerrar(); });
   $(".cerrar", fondo).onclick = cerrar;
   $$("[data-cerrar]", fondo).forEach((b) => (b.onclick = cerrar));
   $("#modales").appendChild(fondo);
   fondo.cerrar = cerrar;
+  setTimeout(() => $("input:not([type=checkbox]),select,textarea", fondo)?.focus(), 60);
   return fondo;
 }
-
 function confirmar(mensaje, textoBoton = "Confirmar", peligro = true) {
   return new Promise((ok) => {
-    const m = abrirModal({
-      titulo: "Confirmar acción",
-      cuerpo: `<p style="margin:0">${mensaje}</p>`,
-      pie: `<button class="btn btn-sec" data-cerrar>Volver</button><button class="btn ${peligro ? "btn-peligro" : ""}" id="si">${textoBoton}</button>`,
-    });
+    const m = abrirModal({ titulo: "Confirmar acción", cuerpo: `<p style="margin:0">${mensaje}</p>`,
+      pie: `<button class="btn btn-sec" data-cerrar>Volver</button><button class="btn ${peligro ? "btn-peligro" : ""}" id="si">${textoBoton}</button>` });
     $$("[data-cerrar]", m).forEach((b) => (b.onclick = () => { m.cerrar(); ok(false); }));
     $("#si", m).onclick = () => { m.cerrar(); ok(true); };
   });
 }
-
-/** Formulario genérico: campos = [{n, l, tipo, opciones, req, ancho, paso}] */
+/** Formulario genérico: campos = [{n, l, tipo, opciones, req, ancho, paso, def, entero}] */
 function formulario({ titulo, campos, valores = {}, guardar }) {
   const html = campos.map((c) => {
     const v = valores[c.n] ?? c.def ?? "";
     let input;
-    if (c.tipo === "select") {
-      input = `<select name="${c.n}" ${c.req ? "required" : ""}>
-        ${c.req ? "" : '<option value="">—</option>'}
-        ${c.opciones.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(txt)}</option>`).join("")}
-      </select>`;
-    } else if (c.tipo === "textarea") {
-      input = `<textarea name="${c.n}">${esc(v)}</textarea>`;
-    } else if (c.tipo === "checkbox") {
-      input = `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="${c.n}" ${v === false ? "" : "checked"}> ${c.texto || "Sí"}</label>`;
-    } else {
-      input = `<input name="${c.n}" type="${c.tipo || "text"}" value="${esc(v)}" ${c.req ? "required" : ""} ${c.paso ? `step="${c.paso}"` : ""} ${c.tipo === "number" ? 'min="0"' : ""}>`;
-    }
+    if (c.tipo === "select") input = `<select name="${c.n}" ${c.req ? "required" : ""}>${c.req ? "" : '<option value="">—</option>'}${c.opciones.map(([val, txt]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(txt)}</option>`).join("")}</select>`;
+    else if (c.tipo === "textarea") input = `<textarea name="${c.n}">${esc(v)}</textarea>`;
+    else if (c.tipo === "checkbox") input = `<label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="${c.n}" ${v === false ? "" : "checked"}> ${c.texto || "Sí"}</label>`;
+    else input = `<input name="${c.n}" type="${c.tipo || "text"}" value="${esc(v)}" ${c.req ? "required" : ""} ${c.paso ? `step="${c.paso}"` : ""} ${c.tipo === "number" ? 'min="0"' : ""}>`;
     return `<div class="campo ${c.ancho ? "ancho" : ""}"><label>${c.l}${c.req ? " *" : ""}</label>${input}</div>`;
   }).join("");
-
-  const m = abrirModal({
-    titulo,
-    cuerpo: `<form class="form-grid" id="f">${html}</form>`,
-    pie: `<button class="btn btn-sec" data-cerrar>Cancelar</button><button class="btn" id="guardar">Guardar</button>`,
-  });
+  const m = abrirModal({ titulo, cuerpo: `<form class="form-grid" id="f">${html}</form>`,
+    pie: `<button class="btn btn-sec" data-cerrar>Cancelar</button><button class="btn" id="guardar">Guardar</button>` });
   const form = $("#f", m);
-  $("#guardar", m).onclick = async () => {
+  const enviar = async () => {
     if (!form.reportValidity()) return;
     const datos = {};
     for (const c of campos) {
@@ -119,599 +155,739 @@ function formulario({ titulo, campos, valores = {}, guardar }) {
       else if (c.tipo === "number" || c.entero) datos[c.n] = Number(el.value);
       else datos[c.n] = el.value;
     }
-    const btn = $("#guardar", m);
-    btn.disabled = true;
-    try { await guardar(datos); m.cerrar(); }
-    catch (e) { toast(e.message, "error"); btn.disabled = false; }
+    const btn = $("#guardar", m); btn.disabled = true;
+    try { await guardar(datos); m.cerrar(); } catch (e) { toast(e.message, "error"); btn.disabled = false; }
   };
+  $("#guardar", m).onclick = enviar;
+  form.onsubmit = (e) => { e.preventDefault(); enviar(); };
 }
 
-// ------------------------------------------------------------- catálogos en memoria
+// ------------------------------------------------------------- CSV
+function descargarCSV(nombre, filas) {
+  if (!filas.length) return toast("No hay datos para exportar", "info");
+  const cols = Object.keys(filas[0]);
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csv = [cols.join(","), ...filas.map((f) => cols.map((c) => q(f[c])).join(","))].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([String.fromCharCode(65279) + csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `${nombre}_${iso(new Date())}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  toast(`${filas.length} filas exportadas a ${a.download}`);
+}
+
+// ------------------------------------------------------------- catálogos
 const cat = { especialidades: [], medicos: [], pacientes: [], medicamentos: [] };
 async function cargarCatalogos() {
-  const [e, m, p, md] = await Promise.all([
-    api("/especialidades?limit=500"), api("/medicos?limit=500"),
-    api("/pacientes?limit=500"), api("/medicamentos?limit=500"),
-  ]);
+  const [e, m, p, md] = await Promise.all([api("/especialidades?limit=500"), api("/medicos?limit=500"), api("/pacientes?limit=500"), api("/medicamentos?limit=500")]);
   Object.assign(cat, { especialidades: e, medicos: m, pacientes: p, medicamentos: md });
 }
 const nombreEsp = (id) => cat.especialidades.find((e) => e.id_especialidad === id)?.nombre || "";
-const nombreCompleto = (x) => `${x.nombres} ${x.apellidos}`;
+
+// ------------------------------------------------------------- operador (auditoría)
+const operador = () => { try { return localStorage.getItem("sigec-operador") || ""; } catch { return ""; } };
+function pintarOperador() { const e = $("#operador"); if (e) e.innerHTML = `Operador: <b>${esc(operador() || "sin identificar")}</b> · <a href="#" data-a="operador">cambiar</a>`; }
+function pedirOperador(forzar = false) {
+  if (operador() && !forzar) return pintarOperador();
+  const m = abrirModal({ titulo: "¿Quién opera el sistema?", clase: "pequeno",
+    cuerpo: `<p style="margin-top:0">Su nombre queda en el historial de auditoría de cada cita que cree, cancele o atienda (campo <code>usuario_app</code>).</p>
+      <div class="campo"><label>Nombre del operador</label><input id="opNom" maxlength="60" placeholder="Ej: Valeria Flórez" value="${esc(operador())}"></div>`,
+    pie: `<button class="btn" id="opOk">Continuar</button>` });
+  const guardar = () => { const v = $("#opNom", m).value.trim(); if (v.length < 2) return toast("Escriba su nombre", "error");
+    try { localStorage.setItem("sigec-operador", v); } catch { /* */ } m.cerrar(); pintarOperador(); toast(`Sesión de ${v}`, "info"); };
+  $("#opOk", m).onclick = guardar; $("#opNom", m).onkeydown = (e) => { if (e.key === "Enter") guardar(); };
+  $(".cerrar", m).onclick = () => { if (operador()) m.cerrar(); };
+}
+const finDeHoy = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
+const puedeAtender = (c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) <= finDeHoy();
+
+// ------------------------------------------------------------- iconos
+const IC = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICONO = {
+  mas: IC('<path d="M12 5v14M5 12h14"/>', 2.5), cal: IC('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>'),
+  ok: IC('<path d="M20 6 9 17l-5-5"/>'), user: IC('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/>'),
+  plata: IC('<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'), alerta: IC('<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 17.5v.5"/>'),
+  desc: IC('<path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/>'), print: IC('<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M6 14h12v7H6z"/>'),
+  play: IC('<path d="m7 4 13 8-13 8z"/>'), lista: IC('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+  caja: IC('<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>'),
+};
+
+// ------------------------------------------------------------- gráficos SVG
+function barrasApiladas(serie) {
+  const W = 760, H = 230, ml = 30, mb = 26, mt = 10, n = serie.length, cw = (W - ml) / n, bw = Math.max(6, cw * .62);
+  const max = Math.max(3, ...serie.map((s) => s.total)), esc_ = (H - mb - mt) / max;
+  const hoyIso = iso(new Date());
+  const colores = [["atendidas", "var(--ok)", "Atendidas"], ["programadas", "var(--pri)", "Programadas"], ["canceladas", "#94a3b8", "Canceladas"], ["inasistencias", "var(--err)", "No asistió"]];
+  let svg = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Citas por día">`;
+  for (let i = 0; i <= 3; i++) { const v = Math.round((max * i) / 3), y = H - mb - v * esc_; svg += `<line class="eje" x1="${ml}" x2="${W}" y1="${y}" y2="${y}" stroke-dasharray="3 4"/><text x="${ml - 6}" y="${y + 3}" text-anchor="end">${v}</text>`; }
+  serie.forEach((s, i) => {
+    const x = ml + i * cw + (cw - bw) / 2; let y = H - mb;
+    const tip = `<b>${fecha(s.dia + "T00:00")}</b><br>${colores.filter(([k]) => s[k]).map(([k, , l]) => `${l}: ${s[k]}`).join("<br>") || "Sin citas"}${Number(s.facturado) ? `<br>Facturado: ${dinero(s.facturado)}` : ""}`;
+    svg += `<g class="col" data-tip="${esc(tip)}"><rect x="${ml + i * cw}" y="${mt}" width="${cw}" height="${H - mb - mt}" fill="transparent"/>`;
+    colores.forEach(([k, c]) => { const h = s[k] * esc_; if (h > 0) { y -= h; svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${c}"><animate attributeName="height" from="0" to="${h}" dur=".6s" fill="freeze"/><animate attributeName="y" from="${y + h}" to="${y}" dur=".6s" fill="freeze"/></rect>`; } });
+    svg += `</g>`;
+    if (i % 2 === 0 || s.dia === hoyIso) svg += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" ${s.dia === hoyIso ? 'style="fill:var(--pri);font-weight:800"' : ""}>${Number(s.dia.slice(8))}</text>`;
+    if (s.dia === hoyIso) svg += `<line x1="${x + bw / 2}" x2="${x + bw / 2}" y1="${mt}" y2="${H - mb}" stroke="var(--pri)" stroke-dasharray="2 3" opacity=".45"/>`;
+  });
+  return svg + `</svg><div class="leyenda">${colores.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
+}
+function dona(items, centro, sub) {
+  const total = items.reduce((s, i) => s + i.val, 0) || 1, R = 62, C = 2 * Math.PI * R; let off = 0;
+  const arcos = items.filter((i) => i.val > 0).map((i) => {
+    const len = (i.val / total) * C, a = `<circle r="${R}" cx="90" cy="90" fill="none" stroke="${i.color}" stroke-width="26" stroke-dasharray="${len - 2} ${C - len + 2}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)" class="col" data-tip="<b>${esc(i.label)}</b><br>${i.val} (${Math.round((i.val / total) * 100)}%)"/>`;
+    off += len; return a;
+  }).join("");
+  return `<div class="dona-wrap"><svg viewBox="0 0 180 180" width="180" height="180">${arcos}<text x="90" y="92" text-anchor="middle" class="dona-centro">${centro}</text><text x="90" y="110" text-anchor="middle" class="dona-sub">${sub}</text></svg>
+    <div class="leyenda" style="flex-direction:column;gap:8px;margin:0">${items.map((i) => `<span><i style="background:${i.color}"></i>${esc(i.label)} · <b>${i.val}</b></span>`).join("")}</div></div>`;
+}
+function barrasH(items, fmt = dinero, clase = "") {
+  const max = Math.max(1, ...items.map((i) => Number(i.val)));
+  return items.map((i) => `<div class="barra-fila"><span class="nom" title="${esc(i.label)}">${esc(i.label)}</span><div class="barra ${clase}"><div data-w="${(100 * Number(i.val)) / max}"></div></div><span class="val">${fmt(i.val)}</span></div>`).join("") || vacio("Sin datos");
+}
+function animarUI(raiz) {
+  requestAnimationFrame(() => requestAnimationFrame(() => $$("[data-w]", raiz).forEach((b) => (b.style.width = b.dataset.w + "%"))));
+  $$("[data-count]", raiz).forEach((el) => {
+    const fin = Number(el.dataset.count), dinero_ = el.dataset.fmt === "dinero", t0 = performance.now();
+    const paso = (t) => { const p = Math.min(1, (t - t0) / 800), v = fin * (1 - Math.pow(1 - p, 3)); el.textContent = dinero_ ? dinero(v) : Math.round(v); if (p < 1) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  });
+}
+const kpi = (ico, color, valor, label, sub = "", fmt = "") =>
+  `<div class="card kpi" style="--k:${color}"><div class="kpi-ico">${ico}</div><div><div class="kpi-val" ${typeof valor === "number" ? `data-count="${valor}" data-fmt="${fmt}"` : ""}>${typeof valor === "number" ? 0 : valor}</div><div class="kpi-lab">${label}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ""}</div></div>`;
+const skeleton = () => `<div class="grid g-kpi">${'<div class="sk" style="height:90px"></div>'.repeat(4)}</div><div class="sk" style="height:300px"></div>`;
+const cabecera = (titulo, sub, botones = "") => `<div class="cabecera"><div><h1>${titulo}</h1><p>${sub}</p></div><div class="acciones">${botones}</div></div>`;
 
 // ------------------------------------------------------------- router
 const vistas = {};
+let vistaActual = "";
 async function navegar() {
   const nombre = (location.hash.slice(1) || "inicio").split("?")[0];
   const vista = vistas[nombre] ? nombre : "inicio";
-  $("#modales").innerHTML = "";
+  vistaActual = vista;
+  $("#modales").innerHTML = ""; $("#sidebar").classList.remove("abierta");
   $$("#menu a").forEach((a) => a.classList.toggle("activo", a.dataset.vista === vista));
-  $("#vista").innerHTML = `<div class="cargando">Cargando…</div>`;
-  try { await vistas[vista]($("#vista")); }
-  catch (e) { $("#vista").innerHTML = `<div class="tarjeta vacio">No se pudo cargar la vista: ${esc(e.message)}</div>`; }
+  const cont = $("#vista"); cont.innerHTML = skeleton();
+  try { cont.style.animation = "none"; cont.offsetWidth; cont.style.animation = ""; await vistas[vista](cont); animarUI(cont); }
+  catch (e) { cont.innerHTML = `<div class="card">${vacio("No se pudo cargar la vista: " + esc(e.message))}</div>`; }
+  actualizarInsignia();
 }
 window.addEventListener("hashchange", navegar);
 const recargar = () => navegar();
-
-function cabecera(titulo, sub, botones = "") {
-  return `<div class="cabecera"><div><h1>${titulo}</h1><p>${sub}</p></div><div class="acciones">${botones}</div></div>`;
+async function actualizarInsignia() {
+  try {
+    const bajos = await api("/reportes/inventario?solo_bajo=true"), el = $("#ins-stock");
+    el.textContent = bajos.length; el.classList.toggle("oculto", !bajos.length);
+  } catch { /* sin conexión */ }
 }
-const ICONO = {
-  mas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>',
-  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
-  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>',
-  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg>',
-  plata: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
-  alerta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20z"/><path d="M12 10v4M12 17.5v.5"/></svg>',
-};
 
 // =====================================================================
-// INICIO (dashboard)
+// PANEL
 // =====================================================================
 vistas.inicio = async (el) => {
-  const [resumen, citas, inventario] = await Promise.all([
-    api("/reportes/medicos"), api("/citas"), api("/reportes/inventario"),
-  ]);
-  await cargarCatalogos();
-  const ahora = new Date();
-  const proximas = citas.filter((c) => c.estado === "PROGRAMADA" && new Date(c.fecha_hora) >= ahora);
+  const [resumen, citas, inv, serie, ocup] = await Promise.all([api("/reportes/medicos"), api("/citas"), api("/reportes/inventario"), api("/reportes/serie-diaria?atras=14&adelante=13"), api("/reportes/ocupacion"), cargarCatalogos()]);
+  const ahora = new Date(), hoy = citas.filter((c) => mismoDia(D(c.fecha_hora), ahora));
+  const proximas = citas.filter((c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) >= ahora);
   const atendidas = citas.filter((c) => c.estado === "ATENDIDA").length;
   const ingresos = resumen.reduce((s, r) => s + Number(r.total_facturado), 0);
-  const bajos = inventario.filter((i) => i.estado_stock === "BAJO");
-  const conteo = Object.keys(ESTADOS).map((k) => [k, citas.filter((c) => c.estado === k).length]);
-  const maxFact = Math.max(1, ...resumen.map((r) => Number(r.total_facturado)));
+  const bajos = inv.filter((i) => i.estado_stock === "BAJO");
+  const cerradas = atendidas + citas.filter((c) => c.estado === "NO_ASISTIO").length;
+  const tasaAsis = cerradas ? Math.round((100 * atendidas) / cerradas) : 100;
+  const saludo = ahora.getHours() < 12 ? "Buenos días" : ahora.getHours() < 19 ? "Buenas tardes" : "Buenas noches";
+  const conteo = Object.keys(ESTADOS).map((k) => ({ label: ESTADOS[k], val: citas.filter((c) => c.estado === k).length, color: COL_EST[k] }));
 
-  el.innerHTML = cabecera("Panel principal", `Resumen de la clínica · ${fecha(ahora)}`,
-    `<a class="btn" href="#citas" onclick="setTimeout(nuevaCita,300)">${ICONO.mas} Agendar cita</a>`) + `
-    <div class="grid grid-kpi">
-      ${kpi(ICONO.cal, "i-azul", proximas.length, "Citas próximas")}
-      ${kpi(ICONO.ok, "i-verde", atendidas, "Citas atendidas")}
-      ${kpi(ICONO.user, "i-teal", cat.pacientes.length, "Pacientes registrados")}
-      ${kpi(ICONO.plata, "i-ambar", dinero(ingresos), "Total facturado")}
-      ${kpi(ICONO.alerta, bajos.length ? "i-rojo" : "i-verde", bajos.length, "Medicamentos con stock bajo")}
+  el.innerHTML = cabecera(`${saludo} 👋`, `${ahora.toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · ${hoy.length} cita(s) hoy`,
+    `<button class="btn btn-sec" data-a="csv-citas">${ICONO.desc} Exportar</button><button class="btn" data-a="nueva-cita">${ICONO.mas} Agendar cita</button>`) + `
+    <div class="grid g-kpi">
+      ${kpi(ICONO.cal, "var(--pri)", proximas.length, "Citas próximas", `${hoy.length} hoy`)}
+      ${kpi(ICONO.ok, "var(--ok)", atendidas, "Citas atendidas", `${tasaAsis}% de asistencia`)}
+      ${kpi(ICONO.user, "var(--acc)", cat.pacientes.length, "Pacientes", `${cat.medicos.filter((m) => m.activo).length} médicos activos`)}
+      ${kpi(ICONO.plata, "var(--warn)", ingresos, "Total facturado", "", "dinero")}
+      ${kpi(ICONO.alerta, bajos.length ? "var(--err)" : "var(--ok)", bajos.length, "Stock bajo", bajos.length ? "reabastecer farmacia" : "inventario saludable")}
     </div>
-    <div class="grid grid-2">
-      <div class="tarjeta">
-        <div class="tarjeta-cab"><h2>Próximas citas</h2><a class="btn btn-texto" href="#citas">Ver agenda →</a></div>
-        <div class="lista-citas">
-          ${proximas.slice(0, 7).map((c) => {
-            const d = new Date(c.fecha_hora);
-            return `<div class="item-cita">
-              <div class="fecha-caja"><div class="d">${d.getDate()}</div><div class="m">${MESES[d.getMonth()]}</div></div>
-              <div class="info"><div class="titulo">${esc(c.paciente)}</div>
-                <div class="td-sub">${hora(c.fecha_hora)} · ${esc(c.medico)} · ${esc(c.especialidad)}</div></div>
-              ${badge(c.estado)}</div>`;
-          }).join("") || '<div class="vacio">No hay citas próximas</div>'}
-        </div>
-      </div>
-      <div class="grid" style="align-content:start">
-        <div class="tarjeta"><h2>Facturación por médico</h2><div class="barras">
-          ${resumen.map((r) => `<div class="barra-fila"><span class="nombre" title="${esc(r.medico)}">${esc(r.medico.split(" ").slice(0, 1).join(" ") + " " + r.medico.split(" ").slice(-2, -1).join(""))}</span>
-            <div class="barra"><div style="width:${(100 * r.total_facturado) / maxFact}%"></div></div><span class="valor">${dinero(r.total_facturado)}</span></div>`).join("")}
-        </div></div>
-        <div class="tarjeta"><h2>Citas por estado</h2><div class="barras">
-          ${conteo.map(([k, n]) => `<div class="barra-fila"><span>${badge(k)}</span>
-            <div class="barra ${k === "NO_ASISTIO" ? "roja" : ""}"><div style="width:${(100 * n) / Math.max(1, citas.length)}%"></div></div><span class="valor">${n}</span></div>`).join("")}
-        </div></div>
-      </div>
+    <div class="grid g-2">
+      <div class="card"><div class="card-cab"><h2>Citas por día · últimas 2 semanas y próximas 2</h2></div>${barrasApiladas(serie)}</div>
+      <div class="card"><h2>Estado de las citas</h2>${dona(conteo, citas.length, "citas totales")}</div>
     </div>
-    ${bajos.length ? `<div class="tarjeta" style="margin-top:18px;border-left:4px solid var(--error)">
-      <h2>⚠ Reabastecer farmacia</h2>${bajos.map((b) => `<div>${esc(b.nombre)}: quedan <b>${b.stock}</b> (mínimo ${b.stock_minimo})</div>`).join("")}</div>` : ""}`;
+    <div class="grid g-3">
+      <div class="card"><div class="card-cab"><h2>Próximas citas</h2><a class="btn btn-texto btn-chico" href="#citas">Ver agenda →</a></div>
+        ${proximas.slice(0, 6).map((c) => { const d = D(c.fecha_hora); return `<div class="item-cita" data-a="ver-cita" data-id="${c.id_cita}">
+          <div class="fecha-caja"><div class="d">${d.getDate()}</div><div class="m">${MESES[d.getMonth()]}</div></div>
+          <div class="info"><div class="tit">${esc(c.paciente)}</div><div class="sub">${relativo(c.fecha_hora)} ${hora(c.fecha_hora)} · ${esc(c.medico)}</div></div>${badge(c.estado)}</div>`; }).join("") || vacio("Sin citas próximas")}</div>
+      <div class="card"><h2>Facturación por especialidad</h2>${barrasH(ocup.por_especialidad.map((e) => ({ label: e.especialidad, val: e.facturado })))}
+        <h2 style="margin-top:22px">Método de pago</h2>${barrasH(ocup.por_metodo.map((e) => ({ label: e.metodo, val: e.total })), dineroC, "verde")}</div>
+      <div class="card"><h2>Médicos · facturación</h2>${barrasH(resumen.map((r) => ({ label: r.medico.split(" ").slice(0, 1) + " " + r.medico.split(" ").slice(-2, -1), val: r.total_facturado })), dineroC)}
+        ${bajos.length ? `<div class="nota" style="background:var(--err-soft);color:var(--err)"><b>⚠ Reabastecer:</b> ${bajos.map((b) => `${esc(b.nombre)} (${b.stock})`).join(", ")}</div>` : ""}</div>
+    </div>`;
 };
-const kpi = (icono, clase, valor, label) =>
-  `<div class="tarjeta kpi"><div class="kpi-icono ${clase}">${icono}</div><div><div class="kpi-valor">${valor}</div><div class="kpi-label">${label}</div></div></div>`;
 
 // =====================================================================
-// CITAS
+// AGENDA (lista + calendario semanal)
 // =====================================================================
-const filtrosCitas = { estado: "", id_medico: "", desde: iso(new Date()), hasta: "", texto: "" };
+const ec = { modo: "lista", rapido: "proximas", estado: "", id_medico: "", desde: iso(new Date()), hasta: "", texto: "", semana: 0, calMedico: "" };
+let ultimasCitas = [];
 
 vistas.citas = async (el) => {
   await cargarCatalogos();
+  if (!ec.calMedico) ec.calMedico = String((cat.medicos.find((m) => m.activo) || cat.medicos[0] || {}).id_medico || "");
   el.innerHTML = cabecera("Agenda de citas", "Agende, atienda, cancele y consulte el historial de cada cita",
-    `<button class="btn" onclick="nuevaCita()">${ICONO.mas} Nueva cita</button>`) + `
-    <div class="tarjeta">
-      <div class="filtros">
-        <div class="campo"><label>Buscar paciente</label><input class="buscador" id="fTexto" placeholder="Nombre o documento" value="${esc(filtrosCitas.texto)}"></div>
-        <div class="campo"><label>Estado</label><select id="fEstado"><option value="">Todos</option>
-          ${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${filtrosCitas.estado === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-        <div class="campo"><label>Médico</label><select id="fMedico"><option value="">Todos</option>
-          ${cat.medicos.map((m) => `<option value="${m.id_medico}" ${String(filtrosCitas.id_medico) === String(m.id_medico) ? "selected" : ""}>${esc(nombreCompleto(m))}</option>`).join("")}</select></div>
-        <div class="campo"><label>Desde</label><input type="date" id="fDesde" value="${filtrosCitas.desde}"></div>
-        <div class="campo"><label>Hasta</label><input type="date" id="fHasta" value="${filtrosCitas.hasta}"></div>
-        <button class="btn btn-sec" id="limpiar">Limpiar</button>
-      </div>
-      <div class="tabla-wrap" id="tablaCitas"><div class="cargando">Cargando…</div></div>
-    </div>`;
-
-  const actualizar = async () => {
-    Object.assign(filtrosCitas, {
-      estado: $("#fEstado").value, id_medico: $("#fMedico").value,
-      desde: $("#fDesde").value, hasta: $("#fHasta").value, texto: $("#fTexto").value.trim().toLowerCase(),
-    });
-    const q = new URLSearchParams(Object.entries(filtrosCitas).filter(([k, v]) => v && k !== "texto"));
-    let citas = await api("/citas?" + q);
-    if (filtrosCitas.texto) citas = citas.filter((c) => (c.paciente + " " + c.documento_paciente).toLowerCase().includes(filtrosCitas.texto));
-    const ahora = new Date();
-    $("#tablaCitas").innerHTML = citas.length ? `<table>
-      <thead><tr><th>Fecha y hora</th><th>Paciente</th><th>Médico</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead>
-      <tbody>${citas.map((c) => `<tr>
-        <td><b>${fecha(c.fecha_hora)}</b><div class="td-sub">${hora(c.fecha_hora)} – ${hora(c.fecha_hora_fin)}</div></td>
-        <td>${esc(c.paciente)}<div class="td-sub">${esc(c.documento_paciente)} · ${c.edad_paciente} años</div></td>
-        <td>${esc(c.medico)}<div class="td-sub">${esc(c.especialidad)}</div></td>
-        <td>${esc(c.motivo || "—")}</td>
-        <td>${badge(c.estado)}</td>
-        <td><div class="acciones">
-          <button class="btn btn-sec btn-chico" onclick="verCita(${c.id_cita})">Ver</button>
-          ${c.estado === "PROGRAMADA" ? `
-            <button class="btn btn-ok btn-chico" onclick="atenderCita(${c.id_cita})">Atender</button>
-            <button class="btn btn-sec btn-chico" onclick="cambiarEstado(${c.id_cita}, 'cancelar')">Cancelar</button>
-            ${new Date(c.fecha_hora) < ahora ? `<button class="btn btn-sec btn-chico" onclick="cambiarEstado(${c.id_cita}, 'inasistencia')">No asistió</button>` : ""}` : ""}
-        </div></td></tr>`).join("")}</tbody></table>`
-      : '<div class="vacio">No hay citas con esos filtros</div>';
-  };
-  ["fEstado", "fMedico", "fDesde", "fHasta"].forEach((id) => ($("#" + id).onchange = actualizar));
-  let t; $("#fTexto").oninput = () => { clearTimeout(t); t = setTimeout(actualizar, 250); };
-  $("#limpiar").onclick = () => { Object.keys(filtrosCitas).forEach((k) => (filtrosCitas[k] = "")); recargar(); };
-  await actualizar();
+    `<div class="tabs" id="modos"><button data-m="lista" class="${ec.modo === "lista" ? "activo" : ""}">${ICONO.lista} Lista</button><button data-m="cal" class="${ec.modo === "cal" ? "activo" : ""}">${ICONO.cal} Calendario</button></div>
+     <button class="btn btn-sec" data-a="csv-citas-vista">${ICONO.desc} CSV</button><button class="btn" data-a="nueva-cita">${ICONO.mas} Nueva cita</button>`) + `<div id="agenda"></div>`;
+  $$("#modos button", el).forEach((b) => (b.onclick = () => { ec.modo = b.dataset.m; recargar(); }));
+  await (ec.modo === "cal" ? pintarCalendario : pintarLista)($("#agenda", el));
 };
 
-async function nuevaCita() {
+async function pintarLista(el) {
+  const rangos = { hoy: ["Hoy", () => [iso(new Date()), iso(new Date())]], semana: ["Esta semana", () => [iso(lunesDe(new Date())), iso(sumarDias(lunesDe(new Date()), 6))]],
+    proximas: ["Próximas", () => [iso(new Date()), ""]], todas: ["Todas", () => ["", ""]] };
+  el.innerHTML = `<div class="card">
+    <div class="filtros">
+      <div class="campo" style="flex:1;min-width:200px"><label>Buscar paciente</label><input id="fTexto" placeholder="Nombre o documento" value="${esc(ec.texto)}"></div>
+      <div class="campo"><label>Estado</label><select id="fEstado"><option value="">Todos</option>${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${ec.estado === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="campo"><label>Médico</label><select id="fMedico"><option value="">Todos</option>${cat.medicos.map((m) => `<option value="${m.id_medico}" ${String(ec.id_medico) === String(m.id_medico) ? "selected" : ""}>${esc(nombreCompleto(m))}</option>`).join("")}</select></div>
+      <div class="campo"><label>Desde</label><input type="date" id="fDesde" value="${ec.desde}"></div>
+      <div class="campo"><label>Hasta</label><input type="date" id="fHasta" value="${ec.hasta}"></div>
+    </div>
+    <div class="tabs" style="margin-bottom:14px" id="rapidos">${Object.entries(rangos).map(([k, [l]]) => `<button data-r="${k}" class="${ec.rapido === k ? "activo" : ""}">${l}</button>`).join("")}</div>
+    <div class="tabla-wrap" id="tablaCitas"></div></div>`;
+  const actualizar = async () => {
+    Object.assign(ec, { estado: $("#fEstado").value, id_medico: $("#fMedico").value, desde: $("#fDesde").value, hasta: $("#fHasta").value, texto: $("#fTexto").value.trim().toLowerCase() });
+    const q = new URLSearchParams(Object.entries({ estado: ec.estado, id_medico: ec.id_medico, desde: ec.desde, hasta: ec.hasta }).filter(([, v]) => v));
+    let citas = await api("/citas?" + q);
+    if (ec.texto) citas = citas.filter((c) => (c.paciente + " " + c.documento_paciente).toLowerCase().includes(ec.texto));
+    ultimasCitas = citas; const ahora = new Date();
+    $("#tablaCitas").innerHTML = citas.length ? `<table><thead><tr><th>Fecha y hora</th><th>Paciente</th><th>Médico</th><th>Motivo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${citas.map((c) => `<tr>
+      <td><b>${relativo(c.fecha_hora)}</b><div class="sub">${hora(c.fecha_hora)} – ${hora(c.fecha_hora_fin)}</div></td>
+      <td><div class="fila-av">${avatar(c.paciente, c.id_paciente, "sm")}<div>${esc(c.paciente)}<div class="sub">${esc(c.documento_paciente)} · ${c.edad_paciente} años</div></div></div></td>
+      <td>${esc(c.medico)}<div class="sub">${esc(c.especialidad)}</div></td><td>${esc(c.motivo || "—")}</td><td>${badge(c.estado)}</td>
+      <td><div class="acciones"><button class="btn btn-sec btn-chico" data-a="ver-cita" data-id="${c.id_cita}">Ver</button>
+        ${c.estado === "PROGRAMADA" ? `${puedeAtender(c) ? `<button class="btn btn-ok btn-chico" data-a="atender" data-id="${c.id_cita}">Atender</button>` : ""}<button class="btn btn-sec btn-chico" data-a="cancelar" data-id="${c.id_cita}">Cancelar</button>${D(c.fecha_hora) < ahora ? `<button class="btn btn-sec btn-chico" data-a="inasistencia" data-id="${c.id_cita}">No asistió</button>` : ""}` : ""}
+      </div></td></tr>`).join("")}</tbody></table><div class="sub" style="padding:12px 4px 0">${citas.length} cita(s)</div>` : vacio("No hay citas con esos filtros", "M3 4h18v17H3zM3 9h18M8 2v4M16 2v4");
+  };
+  ["fEstado", "fMedico", "fDesde", "fHasta"].forEach((id) => ($("#" + id).onchange = () => { ec.rapido = ""; $$("#rapidos button").forEach((b) => b.classList.remove("activo")); actualizar(); }));
+  let t; $("#fTexto").oninput = () => { clearTimeout(t); t = setTimeout(actualizar, 220); };
+  $$("#rapidos button").forEach((b) => (b.onclick = () => {
+    ec.rapido = b.dataset.r; [ec.desde, ec.hasta] = rangos[ec.rapido][1]();
+    $("#fDesde").value = ec.desde; $("#fHasta").value = ec.hasta; $$("#rapidos button").forEach((x) => x.classList.toggle("activo", x === b)); actualizar();
+  }));
+  await actualizar();
+}
+
+async function pintarCalendario(el) {
+  const lunes = sumarDias(lunesDe(new Date()), ec.semana * 7), domingo = sumarDias(lunes, 6);
+  const [citas, horarios] = await Promise.all([
+    api(`/citas?id_medico=${ec.calMedico}&desde=${iso(lunes)}&hasta=${iso(domingo)}`),
+    api(`/medicos/${ec.calMedico}/horarios`)]);
+  const H0 = 8, H1 = 18, filas = (H1 - H0) * 2, ahora = new Date();
+  const turnoLibre = (dia, h, m) => {
+    const dow = dia.getDay() === 0 ? 7 : dia.getDay(), min = h * 60 + m;
+    return horarios.some((x) => x.dia_semana === dow && min >= toMin(x.hora_inicio) && min + 30 <= toMin(x.hora_fin));
+  };
+  const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const cols = [...Array(7)].map((_, i) => {
+    const dia = sumarDias(lunes, i);
+    const evs = citas.filter((c) => mismoDia(D(c.fecha_hora), dia));
+    let slots = "";
+    for (let f = 0; f < filas; f++) {
+      const h = H0 + Math.floor(f / 2), m = (f % 2) * 30, fh = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate(), h, m);
+      const trab = turnoLibre(dia, h, m);
+      const ocupado = evs.some((c) => c.estado !== "CANCELADA" && D(c.fecha_hora) < new Date(fh.getTime() + 30 * 6e4) && D(c.fecha_hora_fin) > fh);
+      slots += `<div class="cal-slot ${!trab ? "fuera" : !ocupado && fh > ahora ? "libre" : ""}" ${trab && !ocupado && fh > ahora ? `data-a="nueva-cita-slot" data-fecha="${iso(dia)}" data-hora="${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}"` : ""}></div>`;
+    }
+    const evHtml = evs.map((c) => {
+      const d = D(c.fecha_hora), top = ((d.getHours() * 60 + d.getMinutes() - H0 * 60) / 30) * 30, alto = Math.max(26, (c.duracion_min / 30) * 30 - 2);
+      return top < 0 || top > filas * 30 ? "" : `<div class="cal-ev ${c.estado}" style="top:${top + 1}px;height:${alto}px" data-a="ver-cita" data-id="${c.id_cita}" data-tip="<b>${esc(c.paciente)}</b><br>${hora(c.fecha_hora)} · ${esc(c.motivo || "Sin motivo")}<br>${ESTADOS[c.estado]}"><b>${esc(c.paciente)}</b>${hora(c.fecha_hora)}</div>`;
+    }).join("");
+    const lineaAhora = mismoDia(dia, ahora) && ahora.getHours() >= H0 && ahora.getHours() < H1 ? `<div class="cal-ahora" style="top:${((ahora.getHours() * 60 + ahora.getMinutes() - H0 * 60) / 30) * 30}px"></div>` : "";
+    return { dia, html: `<div class="cal-col">${slots}${evHtml}${lineaAhora}</div>` };
+  });
+  const med = cat.medicos.find((m) => String(m.id_medico) === ec.calMedico);
+  el.innerHTML = `<div class="card">
+    <div class="filtros" style="justify-content:space-between">
+      <div class="acciones"><button class="btn btn-sec btn-chico" id="prev" aria-label="Semana anterior">‹</button><button class="btn btn-sec btn-chico" id="hoy">Hoy</button><button class="btn btn-sec btn-chico" id="sig" aria-label="Semana siguiente">›</button>
+        <b style="margin-left:8px">${lunes.getDate()} ${MESES[lunes.getMonth()]} – ${domingo.getDate()} ${MESES[domingo.getMonth()]} ${domingo.getFullYear()}</b></div>
+      <div class="campo" style="min-width:260px"><label>Médico</label><select id="calMed">${cat.medicos.filter((m) => m.activo).map((m) => `<option value="${m.id_medico}" ${String(m.id_medico) === ec.calMedico ? "selected" : ""}>${esc(nombreCompleto(m))} · ${esc(nombreEsp(m.id_especialidad))}</option>`).join("")}</select></div></div>
+    <div class="cal"><div></div>${cols.map((c) => `<div class="cal-cab ${mismoDia(c.dia, ahora) ? "hoy" : ""}"><small>${DIAS_C[(c.dia.getDay() + 6) % 7]}</small>${c.dia.getDate()}</div>`).join("")}
+      <div>${[...Array(filas)].map((_, f) => `<div class="cal-hora">${f % 2 === 0 ? `${String(H0 + f / 2).padStart(2, "0")}:00` : ""}</div>`).join("")}</div>${cols.map((c) => c.html).join("")}</div>
+    <div class="leyenda"><span><i style="background:var(--pri)"></i>Programada</span><span><i style="background:var(--ok)"></i>Atendida</span><span><i style="background:var(--err)"></i>No asistió</span><span><i style="background:#94a3b8"></i>Cancelada</span>
+      <span>· Haga clic en un horario libre para agendar con ${esc(med ? nombreCompleto(med) : "el médico")}</span></div></div>`;
+  $("#prev").onclick = () => { ec.semana--; recargar(); }; $("#sig").onclick = () => { ec.semana++; recargar(); }; $("#hoy").onclick = () => { ec.semana = 0; recargar(); };
+  $("#calMed").onchange = (e) => { ec.calMedico = e.target.value; recargar(); };
+}
+
+async function nuevaCita(pre = {}) {
   if (!cat.medicos.length) await cargarCatalogos();
   const m = abrirModal({
     titulo: "Agendar nueva cita",
     cuerpo: `<div class="form-grid">
-      <div class="campo ancho"><label>Paciente *</label><select id="cPac">
-        <option value="">Seleccione…</option>
-        ${[...cat.pacientes].sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b))).map((p) =>
-          `<option value="${p.id_paciente}">${esc(nombreCompleto(p))} — ${p.tipo_documento} ${p.documento}</option>`).join("")}
-      </select></div>
-      <div class="campo"><label>Especialidad</label><select id="cEsp"><option value="">Todas</option>
-        ${cat.especialidades.map((e) => `<option value="${e.id_especialidad}">${esc(e.nombre)}</option>`).join("")}</select></div>
+      <div class="campo ancho"><label>Paciente *</label><select id="cPac"><option value="">Seleccione…</option>${[...cat.pacientes].sort((a, b) => nombreCompleto(a).localeCompare(nombreCompleto(b))).map((p) => `<option value="${p.id_paciente}" ${pre.paciente == p.id_paciente ? "selected" : ""}>${esc(nombreCompleto(p))} — ${p.tipo_documento} ${p.documento}</option>`).join("")}</select></div>
+      <div class="campo"><label>Especialidad</label><select id="cEsp"><option value="">Todas</option>${cat.especialidades.map((e) => `<option value="${e.id_especialidad}">${esc(e.nombre)}</option>`).join("")}</select></div>
       <div class="campo"><label>Médico *</label><select id="cMed"></select></div>
-      <div class="campo"><label>Fecha *</label><input type="date" id="cFecha" value="${proximoDiaHabil()}" min="${iso(new Date())}"></div>
+      <div class="campo"><label>Fecha *</label><input type="date" id="cFecha" value="${pre.fecha || proximoDiaHabil()}" min="${iso(new Date())}"></div>
       <div class="campo"><label>Duración</label><select id="cDur"><option value="30">30 minutos</option><option value="60">60 minutos</option></select></div>
-      <div class="campo ancho"><label>Turnos disponibles *</label><div class="turnos" id="cTurnos"></div></div>
-      <div class="campo ancho"><label>Motivo de consulta</label><input id="cMotivo" placeholder="Ej: control, dolor de cabeza…"></div>
-    </div>`,
+      <div class="campo ancho"><label>Turnos disponibles * <span class="sub">(calculados por fn_medico_disponible)</span></label><div class="turnos" id="cTurnos"></div></div>
+      <div class="campo ancho"><label>Motivo de consulta</label><input id="cMotivo" placeholder="Ej: control, dolor de cabeza…"></div></div>`,
     pie: `<button class="btn btn-sec" data-cerrar>Cancelar</button><button class="btn" id="agendar">${ICONO.ok} Agendar</button>`,
   });
-  let turno = null;
-  const llenarMedicos = () => {
-    const esp = $("#cEsp", m).value;
-    $("#cMed", m).innerHTML = cat.medicos.filter((x) => x.activo && (!esp || String(x.id_especialidad) === esp))
-      .map((x) => `<option value="${x.id_medico}">${esc(nombreCompleto(x))} · ${esc(nombreEsp(x.id_especialidad))}</option>`).join("");
-    cargarTurnos();
-  };
+  let turno = null, horaPre = pre.hora;
   const cargarTurnos = async () => {
-    turno = null;
-    const med = $("#cMed", m).value, f = $("#cFecha", m).value, cont = $("#cTurnos", m);
-    if (!med || !f) { cont.innerHTML = '<span class="nota">Seleccione médico y fecha</span>'; return; }
-    cont.innerHTML = '<span class="nota">Buscando turnos…</span>';
+    turno = null; const med = $("#cMed", m).value, f = $("#cFecha", m).value, cont = $("#cTurnos", m);
+    if (!med || !f) { cont.innerHTML = '<span class="sub">Seleccione médico y fecha</span>'; return; }
+    cont.innerHTML = '<div class="sk" style="height:34px;width:100%"></div>';
     try {
       const r = await api(`/medicos/${med}/turnos-libres?fecha=${f}`);
-      cont.innerHTML = r.turnos.length ? r.turnos.map((t) => `<button type="button" class="turno" data-t="${t}">${hora(t)}</button>`).join("")
-        : '<span class="nota">El médico no tiene turnos libres ese día (fuera de su horario o agenda llena).</span>';
+      cont.innerHTML = r.turnos.length ? r.turnos.map((t) => `<button type="button" class="turno" data-t="${t}">${hora(t)}</button>`).join("") : '<span class="sub">Sin turnos libres ese día (fuera de horario o agenda llena). Pruebe otra fecha.</span>';
       $$(".turno", cont).forEach((b) => (b.onclick = () => { $$(".turno", cont).forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); turno = b.dataset.t; }));
-    } catch (e) { cont.innerHTML = `<span class="nota">${esc(e.message)}</span>`; }
+      if (horaPre) { $$(".turno", cont).find((b) => b.dataset.t.includes("T" + horaPre))?.click(); horaPre = null; }
+    } catch (e) { cont.innerHTML = `<span class="sub">${esc(e.message)}</span>`; }
   };
-  $("#cEsp", m).onchange = llenarMedicos;
-  $("#cMed", m).onchange = cargarTurnos;
-  $("#cFecha", m).onchange = cargarTurnos;
+  const llenarMedicos = () => {
+    const esp = $("#cEsp", m).value;
+    $("#cMed", m).innerHTML = cat.medicos.filter((x) => x.activo && (!esp || String(x.id_especialidad) === esp)).map((x) => `<option value="${x.id_medico}" ${pre.medico == x.id_medico ? "selected" : ""}>${esc(nombreCompleto(x))} · ${esc(nombreEsp(x.id_especialidad))}</option>`).join("");
+    cargarTurnos();
+  };
+  $("#cEsp", m).onchange = () => { pre.medico = null; llenarMedicos(); }; $("#cMed", m).onchange = cargarTurnos; $("#cFecha", m).onchange = cargarTurnos;
   llenarMedicos();
-
   $("#agendar", m).onclick = async () => {
     const pac = $("#cPac", m).value;
     if (!pac) return toast("Seleccione un paciente", "error");
     if (!turno) return toast("Seleccione un turno disponible", "error");
     try {
-      const c = await api("/citas", { method: "POST", body: {
-        id_paciente: Number(pac), id_medico: Number($("#cMed", m).value), fecha_hora: turno,
-        duracion_min: Number($("#cDur", m).value), motivo: $("#cMotivo", m).value || null } });
-      m.cerrar();
-      toast(`Cita #${c.id_cita} agendada para ${fechaHora(c.fecha_hora)}`);
-      recargar();
-    } catch (e) { toast(e.message, "error"); }
+      const c = await api("/citas", { method: "POST", body: { id_paciente: Number(pac), id_medico: Number($("#cMed", m).value), fecha_hora: turno, duracion_min: Number($("#cDur", m).value), motivo: $("#cMotivo", m).value || null } });
+      m.cerrar(); toast(`Cita #${c.id_cita} agendada para ${fechaHora(c.fecha_hora)}`, "ok", objetosBD("POST", "/citas")); recargar();
+    } catch (e) { toast(e.message, "error", objetosBD("POST", "/citas")); }
   };
+}
+
+function imprimirComprobante(c, consulta) {
+  const w = window.open("", "_blank", "width=720,height=900"); if (!w) return toast("El navegador bloqueó la ventana emergente", "info");
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>Atención cita #${c.id_cita}</title><style>body{font:14px Segoe UI,Arial;margin:36px;color:#111}h1{margin:0;color:#1d4ed8}table{width:100%;border-collapse:collapse;margin:8px 0 18px}td,th{border:1px solid #ccc;padding:7px 10px;text-align:left}.k{color:#666;font-size:12px;text-transform:uppercase}hr{border:0;border-top:2px solid #1d4ed8;margin:12px 0 20px}</style>
+    <h1>SIGEC · Comprobante de atención</h1><div>Clínica · Cita #${c.id_cita} · ${fechaHora(c.fecha_hora)}</div><hr>
+    <table><tr><td><div class="k">Paciente</div>${esc(c.paciente)} (${c.edad_paciente} años)<br>${esc(c.documento_paciente)}</td><td><div class="k">Médico</div>${esc(c.medico)}<br>${esc(c.especialidad)}</td></tr>
+    <tr><td><div class="k">Valor consulta</div>${dinero(c.valor_pagado ?? c.valor_consulta)}</td><td><div class="k">Método de pago</div>${esc(c.metodo_pago || "—")}</td></tr></table>
+    ${consulta ? `<div class="k">Diagnóstico</div><p>${esc(consulta.consulta.diagnostico)}</p>${consulta.consulta.observaciones ? `<div class="k">Observaciones</div><p>${esc(consulta.consulta.observaciones)}</p>` : ""}
+    <div class="k">Fórmula médica</div><table><tr><th>Medicamento</th><th>Cantidad</th><th>Indicaciones</th></tr>${consulta.formula.map((f) => `<tr><td>${esc(f.nombre)} ${esc(f.presentacion || "")}</td><td>${f.cantidad}</td><td>${esc(f.indicaciones || "")}</td></tr>`).join("") || "<tr><td colspan=3>Sin medicamentos</td></tr>"}</table>` : ""}
+    <script>onload=()=>print()<\/script>`);
+  w.document.close();
 }
 
 async function verCita(id) {
   const [c, auditoria] = await Promise.all([api(`/citas/${id}`), api(`/citas/${id}/auditoria`)]);
   let consulta = null;
   if (c.estado === "ATENDIDA") consulta = await api(`/citas/${id}/consulta`).catch(() => null);
-  abrirModal({
-    titulo: `Cita #${c.id_cita} ${badge(c.estado)}`,
-    grande: true,
-    cuerpo: `<div class="detalle-grid">
-        <div><span>Paciente</span>${esc(c.paciente)} (${c.edad_paciente} años)</div>
-        <div><span>Documento</span>${esc(c.documento_paciente)}</div>
-        <div><span>Médico</span>${esc(c.medico)}</div>
-        <div><span>Especialidad</span>${esc(c.especialidad)}</div>
-        <div><span>Fecha</span>${fechaHora(c.fecha_hora)} (${c.duracion_min} min)</div>
-        <div><span>Motivo</span>${esc(c.motivo || "—")}</div>
-        <div><span>Valor consulta</span>${dinero(c.valor_consulta)}</div>
-        <div><span>Pago</span>${c.valor_pagado != null ? `${dinero(c.valor_pagado)} · ${c.metodo_pago}` : "Pendiente"}</div>
-      </div>
-      ${consulta ? `<div class="seccion-titulo">Consulta</div>
-        <div><b>Diagnóstico:</b> ${esc(consulta.consulta.diagnostico)}</div>
-        ${consulta.consulta.observaciones ? `<div><b>Observaciones:</b> ${esc(consulta.consulta.observaciones)}</div>` : ""}
-        <div class="seccion-titulo">Fórmula médica</div>
-        ${consulta.formula.length ? `<table><thead><tr><th>Medicamento</th><th>Cantidad</th><th>Indicaciones</th></tr></thead><tbody>
-          ${consulta.formula.map((f) => `<tr><td>${esc(f.nombre)} <span class="td-sub">${esc(f.presentacion || "")}</span></td><td>${f.cantidad}</td><td>${esc(f.indicaciones || "")}</td></tr>`).join("")}
-        </tbody></table>` : '<div class="nota">Sin medicamentos</div>'}` : ""}
-      <div class="seccion-titulo">Historial de cambios (auditoría automática)</div>
-      <div class="linea-tiempo">${auditoria.map((a) => `<div class="evento">
-        <b>${fechaHora(a.fecha_evento)}</b> · <span class="badge b-${a.operacion}">${a.operacion}</span>
-        <div class="td-sub">${a.operacion === "INSERT" ? `Cita creada como ${ESTADOS[a.estado_nuevo]}` :
-          a.estado_anterior !== a.estado_nuevo ? `Estado: ${ESTADOS[a.estado_anterior]} → ${ESTADOS[a.estado_nuevo] || "—"}` :
-          `Fecha: ${fechaHora(a.fecha_anterior)} → ${fechaHora(a.fecha_nueva)}`} · usuario BD: ${esc(a.usuario_bd)}</div></div>`).join("")}</div>`,
+  const m = abrirModal({
+    titulo: `Cita #${c.id_cita} ${badge(c.estado)}`, grande: true,
+    cuerpo: `<div class="det-grid">
+      <div><span>Paciente</span>${esc(c.paciente)} (${c.edad_paciente} años)</div><div><span>Documento</span>${esc(c.documento_paciente)}</div>
+      <div><span>Médico</span>${esc(c.medico)}</div><div><span>Especialidad</span>${esc(c.especialidad)}</div>
+      <div><span>Fecha</span>${fechaHora(c.fecha_hora)} (${c.duracion_min} min)</div><div><span>Motivo</span>${esc(c.motivo || "—")}</div>
+      <div><span>Valor consulta</span>${dinero(c.valor_consulta)}</div><div><span>Pago</span>${c.valor_pagado != null ? `<b>${dinero(c.valor_pagado)}</b> · ${c.metodo_pago}<div class="sub">Consulta ${dinero(c.valor_consulta)} + medicamentos ${dinero(c.valor_medicamentos)}</div>` : "Pendiente"}</div></div>
+      ${consulta ? `<div class="sec-tit">Consulta</div><div><b>Diagnóstico:</b> ${esc(consulta.consulta.diagnostico)}</div>${consulta.consulta.observaciones ? `<div><b>Observaciones:</b> ${esc(consulta.consulta.observaciones)}</div>` : ""}
+        <div class="sec-tit">Fórmula médica</div>${consulta.formula.length ? `<table><thead><tr><th>Medicamento</th><th>Cant.</th><th>Indicaciones</th></tr></thead><tbody>${consulta.formula.map((f) => `<tr><td>${esc(f.nombre)} <span class="sub">${esc(f.presentacion || "")}</span></td><td>${f.cantidad}</td><td>${esc(f.indicaciones || "")}</td></tr>`).join("")}</tbody></table>` : '<div class="sub">Sin medicamentos</div>'}` : ""}
+      <div class="sec-tit">Historial de cambios · ${OBJ("trg", "trg_auditoria_cita")}</div>
+      <div class="linea">${auditoria.map((a) => `<div class="evento ${a.operacion}"><b>${fechaHora(a.fecha_evento)}</b> <span class="badge b-${a.operacion}">${a.operacion}</span>
+        <div class="sub">${a.operacion === "INSERT" ? `Cita creada como ${ESTADOS[a.estado_nuevo]}` : a.estado_anterior !== a.estado_nuevo ? `Estado: ${ESTADOS[a.estado_anterior]} → ${ESTADOS[a.estado_nuevo] || "—"}` : `Fecha: ${fechaHora(a.fecha_anterior)} → ${fechaHora(a.fecha_nueva)}`} · operador: <b>${esc(a.usuario_app || "—")}</b> <span class="sub">(BD: ${esc(a.usuario_bd)})</span></div></div>`).join("")}</div>`,
+    pie: `${c.estado === "ATENDIDA" ? `<button class="btn btn-sec" id="imp">${ICONO.print} Imprimir comprobante</button>` : ""}${puedeAtender(c) ? `<button class="btn btn-ok" id="at">${ICONO.ok} Atender</button>` : ""}<button class="btn btn-sec" data-cerrar>Cerrar</button>`,
   });
+  $("#imp", m) && ($("#imp", m).onclick = () => imprimirComprobante(c, consulta));
+  $("#at", m) && ($("#at", m).onclick = () => { m.cerrar(); atenderCita(id); });
 }
 
 async function atenderCita(id) {
   const [c] = await Promise.all([api(`/citas/${id}`), cargarCatalogos()]);
-  const opcionesMed = cat.medicamentos.map((x) => `<option value="${x.id_medicamento}">${esc(x.nombre)} (stock ${x.stock})</option>`).join("");
+  const opts = cat.medicamentos.map((x) => `<option value="${x.id_medicamento}" data-stock="${x.stock}">${esc(x.nombre)} (stock ${x.stock})</option>`).join("");
   const m = abrirModal({
-    titulo: `Atender cita #${id}`,
-    grande: true,
-    cuerpo: `<div class="detalle-grid">
-        <div><span>Paciente</span>${esc(c.paciente)} (${c.edad_paciente} años)</div>
-        <div><span>Médico</span>${esc(c.medico)} · ${esc(c.especialidad)}</div>
-        <div><span>Fecha</span>${fechaHora(c.fecha_hora)}</div>
-        <div><span>Valor a cobrar</span><b>${dinero(c.valor_consulta)}</b></div>
-      </div>
-      <div class="form-grid">
-        <div class="campo ancho"><label>Diagnóstico *</label><input id="aDiag" placeholder="Ej: Migraña sin aura"></div>
+    titulo: `Atender cita #${id}`, grande: true,
+    cuerpo: `<div class="det-grid"><div><span>Paciente</span>${esc(c.paciente)} (${c.edad_paciente} años)</div><div><span>Médico</span>${esc(c.medico)} · ${esc(c.especialidad)}</div>
+        <div><span>Fecha</span>${fechaHora(c.fecha_hora)}</div><div><span>Valor a cobrar</span><b>${dinero(c.valor_consulta)}</b></div></div>
+      <div class="form-grid"><div class="campo ancho"><label>Diagnóstico *</label><input id="aDiag" placeholder="Ej: Migraña sin aura"></div>
         <div class="campo ancho"><label>Observaciones</label><textarea id="aObs"></textarea></div>
-        <div class="campo"><label>Método de pago</label><select id="aPago">
-          <option>EPS</option><option>EFECTIVO</option><option>TARJETA</option><option>TRANSFERENCIA</option></select></div>
-      </div>
-      <div class="seccion-titulo">Fórmula médica</div>
-      <div id="lineas"></div>
+        <div class="campo"><label>Método de pago</label><select id="aPago"><option>EPS</option><option>EFECTIVO</option><option>TARJETA</option><option>TRANSFERENCIA</option></select></div></div>
+      <div class="sec-tit">Fórmula médica</div><div id="lineas"></div>
       <button class="btn btn-sec btn-chico" id="agregar">${ICONO.mas} Agregar medicamento</button>
-      <p class="nota">Al guardar se registran la consulta, la fórmula, el pago y el cambio de estado en una sola transacción.
-      Si un medicamento no tiene stock suficiente, no se guarda nada.</p>`,
+      <p class="nota">Al guardar, ${OBJ("sp", "sp_atender_cita")} registra consulta, fórmula, pago (consulta + medicamentos) y estado en <b>una sola transacción</b>; ${OBJ("trg", "trg_descontar_stock")} descuenta el inventario. Si falta stock, <b>no se guarda nada</b> (rollback).</p>`,
     pie: `<button class="btn btn-sec" data-cerrar>Cancelar</button><button class="btn btn-ok" id="guardar">${ICONO.ok} Registrar atención</button>`,
   });
   const agregar = () => {
-    const d = document.createElement("div");
-    d.className = "linea-med";
-    d.innerHTML = `<select class="campo-sel">${opcionesMed}</select>
-      <input type="number" min="1" value="1" title="Cantidad">
-      <input placeholder="Indicaciones (ej: 1 cada 8 horas)">
-      <button class="btn btn-sec btn-chico" title="Quitar">✕</button>`;
-    $$("select, input", d).forEach((x) => (x.style.cssText = "border:1px solid var(--borde);border-radius:8px;padding:8px"));
-    $("button", d).onclick = () => d.remove();
+    const d = document.createElement("div"); d.className = "linea-med";
+    d.innerHTML = `<select>${opts}</select><input type="number" min="1" value="1" title="Cantidad"><input placeholder="Indicaciones (ej: 1 cada 8 h)"><button class="btn btn-sec btn-chico" title="Quitar" type="button">✕</button><div class="stock-aviso oculto"></div>`;
+    const av = $(".stock-aviso", d), chk = () => { const s = Number($("select", d).selectedOptions[0].dataset.stock), q = Number($("input", d).value); av.classList.toggle("oculto", q <= s); av.textContent = `⚠ Solo hay ${s} en stock: la transacción se revertirá.`; };
+    $("select", d).onchange = chk; $("input", d).oninput = chk; $("button", d).onclick = () => d.remove();
     $("#lineas", m).appendChild(d);
   };
   $("#agregar", m).onclick = agregar;
   $("#guardar", m).onclick = async () => {
-    const diag = $("#aDiag", m).value.trim();
-    if (!diag) return toast("Escriba el diagnóstico", "error");
-    const medicamentos = $$(".linea-med", m).map((l) => {
-      const [s, cant, ind] = $$("select, input", l);
-      return { id_medicamento: Number(s.value), cantidad: Number(cant.value), indicaciones: ind.value || null };
-    });
+    const diag = $("#aDiag", m).value.trim(); if (!diag) return toast("Escriba el diagnóstico", "error");
+    const medicamentos = $$(".linea-med", m).map((l) => { const [s, cant, ind] = $$("select, input", l); return { id_medicamento: Number(s.value), cantidad: Number(cant.value), indicaciones: ind.value || null }; });
     try {
-      await api(`/citas/${id}/atender`, { method: "POST", body: {
-        diagnostico: diag, observaciones: $("#aObs", m).value || null, metodo_pago: $("#aPago", m).value, medicamentos } });
-      m.cerrar();
-      toast(`Cita #${id} atendida. Pago de ${dinero(c.valor_consulta)} registrado.`);
-      recargar();
-    } catch (e) { toast(e.message, "error"); }
+      const r = await api(`/citas/${id}/atender`, { method: "POST", body: { diagnostico: diag, observaciones: $("#aObs", m).value || null, metodo_pago: $("#aPago", m).value, medicamentos } });
+      m.cerrar(); toast(`Cita #${id} atendida. Pago de ${dinero(r.cita.valor_pagado)} (consulta ${dinero(c.valor_consulta)} + medicamentos ${dinero(r.cita.valor_medicamentos)}).`, "ok", objetosBD("POST", `/citas/${id}/atender`)); recargar();
+    } catch (e) { toast(e.message + " · ninguna operación quedó guardada (ROLLBACK).", "error", objetosBD("POST", `/citas/${id}/atender`)); }
   };
 }
-
 async function cambiarEstado(id, accion) {
   const txt = accion === "cancelar" ? "cancelar" : "marcar como inasistencia";
   if (!(await confirmar(`¿Desea ${txt} la cita #${id}?`, accion === "cancelar" ? "Cancelar cita" : "Marcar inasistencia"))) return;
-  try {
-    await api(`/citas/${id}/${accion}`, { method: "POST" });
-    toast(accion === "cancelar" ? `Cita #${id} cancelada` : `Inasistencia registrada en la cita #${id}`);
-    recargar();
-  } catch (e) { toast(e.message, "error"); }
+  try { await api(`/citas/${id}/${accion}`, { method: "POST" }); toast(accion === "cancelar" ? `Cita #${id} cancelada` : `Inasistencia registrada en la cita #${id}`, "ok", objetosBD("POST", `/citas/${id}/${accion}`)); recargar(); }
+  catch (e) { toast(e.message, "error"); }
 }
 
 // =====================================================================
 // PACIENTES
 // =====================================================================
 const CAMPOS_PACIENTE = [
-  { n: "tipo_documento", l: "Tipo de documento", tipo: "select", req: true, def: "CC",
-    opciones: [["CC", "Cédula de ciudadanía"], ["TI", "Tarjeta de identidad"], ["CE", "Cédula de extranjería"], ["PA", "Pasaporte"], ["RC", "Registro civil"]] },
-  { n: "documento", l: "Número de documento", req: true },
-  { n: "nombres", l: "Nombres", req: true },
-  { n: "apellidos", l: "Apellidos", req: true },
+  { n: "tipo_documento", l: "Tipo de documento", tipo: "select", req: true, def: "CC", opciones: [["CC", "Cédula de ciudadanía"], ["TI", "Tarjeta de identidad"], ["CE", "Cédula de extranjería"], ["PA", "Pasaporte"], ["RC", "Registro civil"]] },
+  { n: "documento", l: "Número de documento", req: true }, { n: "nombres", l: "Nombres", req: true }, { n: "apellidos", l: "Apellidos", req: true },
   { n: "fecha_nacimiento", l: "Fecha de nacimiento", tipo: "date", req: true },
   { n: "sexo", l: "Sexo", tipo: "select", opciones: [["F", "Femenino"], ["M", "Masculino"], ["O", "Otro"]] },
-  { n: "telefono", l: "Teléfono", tipo: "tel" },
-  { n: "email", l: "Correo electrónico", tipo: "email" },
-  { n: "direccion", l: "Dirección", ancho: true },
+  { n: "telefono", l: "Teléfono", tipo: "tel" }, { n: "email", l: "Correo electrónico", tipo: "email" }, { n: "direccion", l: "Dirección", ancho: true },
 ];
-
+const edadDe = (fn) => { const h = new Date(), n = new Date(fn + "T00:00"); let e = h.getFullYear() - n.getFullYear(); if (h < new Date(h.getFullYear(), n.getMonth(), n.getDate())) e--; return e; };
 vistas.pacientes = async (el) => {
-  const pacientes = await api("/pacientes?limit=500");
+  const pacientes = await api("/pacientes?limit=500"); let orden = "nombre";
   el.innerHTML = cabecera("Pacientes", `${pacientes.length} pacientes registrados`,
-    `<button class="btn" id="nuevo">${ICONO.mas} Nuevo paciente</button>`) + `
-    <div class="tarjeta">
-      <div class="filtros"><input class="buscador" id="buscar" placeholder="Buscar por nombre o documento"></div>
-      <div class="tabla-wrap" id="tabla"></div>
-    </div>`;
-  const pintar = (lista) => {
-    $("#tabla").innerHTML = lista.length ? `<table><thead><tr><th>Paciente</th><th>Documento</th><th>Edad</th><th>Teléfono</th><th>Correo</th><th>Acciones</th></tr></thead>
-      <tbody>${lista.map((p) => `<tr>
-        <td><div style="display:flex;gap:10px;align-items:center"><div class="avatar" style="width:34px;height:34px;font-size:12px;background:${COLORES[p.id_paciente % 8]}">${iniciales(nombreCompleto(p))}</div>
-          <div>${esc(nombreCompleto(p))}<div class="td-sub">${esc(p.direccion || "")}</div></div></div></td>
-        <td>${p.tipo_documento} ${esc(p.documento)}</td>
-        <td>${edad(p.fecha_nacimiento)} años</td>
-        <td>${esc(p.telefono || "—")}</td>
-        <td>${esc(p.email || "—")}</td>
-        <td><div class="acciones">
-          <button class="btn btn-sec btn-chico" onclick="historialPaciente(${p.id_paciente})">Historial</button>
-          <button class="btn btn-sec btn-chico" onclick="editarPaciente(${p.id_paciente})">Editar</button>
-          <button class="btn btn-texto btn-chico" style="color:var(--error)" onclick="eliminar('pacientes', ${p.id_paciente}, '${esc(nombreCompleto(p))}')">Eliminar</button>
-        </div></td></tr>`).join("")}</tbody></table>` : '<div class="vacio">Sin resultados</div>';
+    `<button class="btn btn-sec" id="csv">${ICONO.desc} CSV</button><button class="btn" data-a="nuevo-paciente">${ICONO.mas} Nuevo paciente</button>`) + `
+    <div class="card"><div class="filtros"><div class="campo" style="flex:1"><label>Buscar</label><input id="buscar" placeholder="Nombre, documento, correo…" autofocus></div>
+      <div class="campo"><label>Ordenar por</label><select id="orden"><option value="nombre">Nombre</option><option value="edad">Edad (mayor primero)</option><option value="reciente">Registro reciente</option></select></div></div>
+      <div class="tabla-wrap" id="tabla"></div></div>`;
+  let lista = pacientes;
+  const pintar = () => {
+    const q = $("#buscar").value.toLowerCase();
+    lista = pacientes.filter((p) => (nombreCompleto(p) + " " + p.documento + " " + (p.email || "")).toLowerCase().includes(q));
+    lista.sort((a, b) => orden === "edad" ? edadDe(b.fecha_nacimiento) - edadDe(a.fecha_nacimiento) : orden === "reciente" ? b.id_paciente - a.id_paciente : nombreCompleto(a).localeCompare(nombreCompleto(b)));
+    $("#tabla").innerHTML = lista.length ? `<table><thead><tr><th>Paciente</th><th>Documento</th><th>Edad</th><th>Teléfono</th><th>Correo</th><th>Acciones</th></tr></thead><tbody>${lista.map((p) => `<tr>
+      <td><div class="fila-av">${avatar(nombreCompleto(p), p.id_paciente, "sm")}<div>${esc(nombreCompleto(p))}<div class="sub">${esc(p.direccion || "")}</div></div></div></td>
+      <td>${p.tipo_documento} ${esc(p.documento)}</td><td>${edadDe(p.fecha_nacimiento)} años</td><td>${esc(p.telefono || "—")}</td><td>${esc(p.email || "—")}</td>
+      <td><div class="acciones"><button class="btn btn-sec btn-chico" data-a="historial" data-id="${p.id_paciente}">Historial</button><button class="btn btn-sec btn-chico" data-a="agendar-a" data-id="${p.id_paciente}">Agendar</button>
+        <button class="btn btn-sec btn-chico" data-a="editar-paciente" data-id="${p.id_paciente}">Editar</button><button class="btn btn-texto btn-chico" style="color:var(--err)" data-a="eliminar" data-rec="pacientes" data-id="${p.id_paciente}" data-nom="${esc(nombreCompleto(p))}">Eliminar</button></div></td></tr>`).join("")}</tbody></table>` : vacio("Sin resultados", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4");
   };
-  pintar(pacientes);
-  $("#buscar").oninput = (e) => {
-    const q = e.target.value.toLowerCase();
-    pintar(pacientes.filter((p) => (nombreCompleto(p) + " " + p.documento).toLowerCase().includes(q)));
-  };
-  $("#nuevo").onclick = () => formulario({
-    titulo: "Nuevo paciente", campos: CAMPOS_PACIENTE,
-    guardar: async (d) => { const p = await api("/pacientes", { method: "POST", body: d }); toast(`Paciente ${p.nombres} registrado`); recargar(); },
-  });
+  pintar(); $("#buscar").oninput = pintar; $("#orden").onchange = (e) => { orden = e.target.value; pintar(); };
+  $("#csv").onclick = () => descargarCSV("pacientes", lista.map((p) => ({ tipo_documento: p.tipo_documento, documento: p.documento, nombres: p.nombres, apellidos: p.apellidos, edad: edadDe(p.fecha_nacimiento), telefono: p.telefono, email: p.email })));
 };
-
 async function editarPaciente(id) {
   const p = await api(`/pacientes/${id}`);
-  formulario({
-    titulo: `Editar paciente`, campos: CAMPOS_PACIENTE, valores: p,
-    guardar: async (d) => { await api(`/pacientes/${id}`, { method: "PUT", body: d }); toast("Paciente actualizado"); recargar(); },
-  });
+  formulario({ titulo: "Editar paciente", campos: CAMPOS_PACIENTE, valores: p, guardar: async (d) => { await api(`/pacientes/${id}`, { method: "PUT", body: d }); toast("Paciente actualizado"); recargar(); } });
 }
-
 async function historialPaciente(id) {
   const [p, h, e] = await Promise.all([api(`/pacientes/${id}`), api(`/pacientes/${id}/historial`), api(`/pacientes/${id}/edad`)]);
-  abrirModal({
-    titulo: `Historial de ${esc(nombreCompleto(p))}`,
-    grande: true,
-    cuerpo: `<div class="detalle-grid">
-        <div><span>Documento</span>${p.tipo_documento} ${esc(p.documento)}</div>
-        <div><span>Edad (fn_edad_paciente)</span>${e.edad} años</div>
-        <div><span>Teléfono</span>${esc(p.telefono || "—")}</div>
-        <div><span>Correo</span>${esc(p.email || "—")}</div>
-      </div>
-      ${h.length ? `<table><thead><tr><th>Fecha</th><th>Médico</th><th>Motivo</th><th>Estado</th><th></th></tr></thead><tbody>
-        ${h.map((c) => `<tr><td>${fechaHora(c.fecha_hora)}</td><td>${esc(c.medico)}<div class="td-sub">${esc(c.especialidad)}</div></td>
-          <td>${esc(c.motivo || "—")}</td><td>${badge(c.estado)}</td>
-          <td><button class="btn btn-texto btn-chico" onclick="verCita(${c.id_cita})">Ver</button></td></tr>`).join("")}
-      </tbody></table>` : '<div class="vacio">El paciente no tiene citas</div>'}`,
-  });
+  const gastado = h.reduce((s, c) => s + Number(c.valor_pagado || 0), 0);
+  abrirModal({ titulo: `Historial de ${esc(nombreCompleto(p))}`, grande: true,
+    cuerpo: `<div class="det-grid"><div><span>Documento</span>${p.tipo_documento} ${esc(p.documento)}</div><div><span>Edad ${OBJ("fn", "fn_edad_paciente")}</span>${e.edad} años</div>
+      <div><span>Teléfono</span>${esc(p.telefono || "—")}</div><div><span>Correo</span>${esc(p.email || "—")}</div><div><span>Citas</span>${h.length}</div><div><span>Total pagado</span>${dinero(gastado)}</div></div>
+      ${h.length ? `<table><thead><tr><th>Fecha</th><th>Médico</th><th>Motivo</th><th>Estado</th><th></th></tr></thead><tbody>${h.map((c) => `<tr><td>${fechaHora(c.fecha_hora)}</td><td>${esc(c.medico)}<div class="sub">${esc(c.especialidad)}</div></td><td>${esc(c.motivo || "—")}</td><td>${badge(c.estado)}</td><td><button class="btn btn-texto btn-chico" data-a="ver-cita" data-id="${c.id_cita}">Ver</button></td></tr>`).join("")}</tbody></table>` : vacio("El paciente no tiene citas")}` });
 }
-
 async function eliminar(recurso, id, nombre) {
-  if (!(await confirmar(`¿Eliminar <b>${nombre}</b>? Esta acción no se puede deshacer.`, "Eliminar"))) return;
+  if (!(await confirmar(`¿Eliminar <b>${esc(nombre)}</b>? Esta acción no se puede deshacer.`, "Eliminar"))) return;
   try { await api(`/${recurso}/${id}`, { method: "DELETE" }); toast(`${nombre} eliminado`); recargar(); }
-  catch (e) { toast(e.message.includes("llave") || e.message.includes("foreign") ? `No se puede eliminar: tiene registros asociados (citas, médicos o fórmulas).` : e.message, "error"); }
+  catch (e) { toast(e.status === 409 ? "No se puede eliminar: tiene registros asociados (citas, médicos o fórmulas). La BD protege la integridad referencial." : e.message, "error"); }
 }
 
 // =====================================================================
 // MÉDICOS
 // =====================================================================
 const camposMedico = () => [
-  { n: "nombres", l: "Nombres", req: true },
-  { n: "apellidos", l: "Apellidos", req: true },
-  { n: "documento", l: "Documento", req: true },
-  { n: "registro_medico", l: "Registro médico", req: true },
-  { n: "email", l: "Correo", tipo: "email", req: true },
-  { n: "telefono", l: "Teléfono" },
-  { n: "id_especialidad", l: "Especialidad", tipo: "select", req: true, entero: true,
-    opciones: cat.especialidades.map((e) => [e.id_especialidad, e.nombre]) },
+  { n: "nombres", l: "Nombres", req: true }, { n: "apellidos", l: "Apellidos", req: true }, { n: "documento", l: "Documento", req: true },
+  { n: "registro_medico", l: "Registro médico", req: true }, { n: "email", l: "Correo", tipo: "email", req: true }, { n: "telefono", l: "Teléfono" },
+  { n: "id_especialidad", l: "Especialidad", tipo: "select", req: true, entero: true, opciones: cat.especialidades.map((e) => [e.id_especialidad, e.nombre]) },
   { n: "activo", l: "Estado", tipo: "checkbox", texto: "Activo (puede recibir citas)" },
 ];
-
 vistas.medicos = async (el) => {
   const [resumen] = await Promise.all([api("/reportes/medicos"), cargarCatalogos()]);
-  const stats = Object.fromEntries(resumen.map((r) => [r.id_medico, r]));
-  el.innerHTML = cabecera("Médicos", `${cat.medicos.length} profesionales`,
-    `<button class="btn" id="nuevo">${ICONO.mas} Nuevo médico</button>`) + `
-    <div class="grid grid-medicos">${cat.medicos.map((m) => {
-      const s = stats[m.id_medico] || {};
-      return `<div class="tarjeta medico-card ${m.activo ? "" : "inactivo"}">
-        <div class="medico-top"><div class="avatar" style="background:${COLORES[m.id_especialidad % 8]}">${iniciales(nombreCompleto(m))}</div>
-          <div><div class="medico-nombre">${esc(nombreCompleto(m))}</div>
-          <div class="td-sub">${esc(nombreEsp(m.id_especialidad))} · ${esc(m.registro_medico)}${m.activo ? "" : " · INACTIVO"}</div></div></div>
-        <div class="medico-stats">
-          <div><b>${s.programadas ?? 0}</b><span>Programadas</span></div>
-          <div><b>${s.atendidas ?? 0}</b><span>Atendidas</span></div>
-          <div><b>${s.pct_inasistencia ?? 0}%</b><span>Inasistencia</span></div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span class="td-sub">Facturado: <b style="color:var(--texto)">${dinero(s.total_facturado)}</b></span>
-          <div class="acciones"><button class="btn btn-sec btn-chico" onclick="detalleMedico(${m.id_medico})">Agenda</button>
-          <button class="btn btn-sec btn-chico" onclick="editarMedico(${m.id_medico})">Editar</button></div>
-        </div></div>`;
-    }).join("")}</div>`;
-  $("#nuevo").onclick = () => formulario({
-    titulo: "Nuevo médico", campos: camposMedico(),
-    guardar: async (d) => {
-      const m = await api("/medicos", { method: "POST", body: d });
-      for (const dia of [1, 2, 3, 4, 5]) for (const [i, f] of [["08:00", "12:00"], ["14:00", "18:00"]])
-        await api("/horarios", { method: "POST", body: { id_medico: m.id_medico, dia_semana: dia, hora_inicio: i, hora_fin: f } });
-      toast(`Médico registrado con horario L-V 8-12 y 14-18`); recargar();
-    },
-  });
+  const st = Object.fromEntries(resumen.map((r) => [r.id_medico, r]));
+  el.innerHTML = cabecera("Médicos", `${cat.medicos.length} profesionales · ${cat.medicos.filter((m) => m.activo).length} activos`,
+    `<button class="btn" data-a="nuevo-medico">${ICONO.mas} Nuevo médico</button>`) + `<div class="grid g-cards">${cat.medicos.map((m) => {
+    const s = st[m.id_medico] || {}, tot = (s.atendidas || 0) + (s.inasistencias || 0), asis = tot ? Math.round((100 * s.atendidas) / tot) : 100;
+    return `<div class="card med-card ${m.activo ? "" : "inactivo"}"><div class="med-top">${avatar(nombreCompleto(m), m.id_especialidad)}<div><div class="med-nom">${esc(nombreCompleto(m))}</div>
+      <div class="sub">${esc(nombreEsp(m.id_especialidad))} · ${esc(m.registro_medico)}${m.activo ? "" : " · INACTIVO"}</div></div></div>
+      <div class="med-stats"><div><b>${s.programadas ?? 0}</b><span>Programadas</span></div><div><b>${s.atendidas ?? 0}</b><span>Atendidas</span></div><div><b>${asis}%</b><span>Asistencia</span></div></div>
+      <div class="barra ${asis < 80 ? "roja" : "verde"}" style="margin-bottom:14px"><div data-w="${asis}"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="sub">Facturado <b style="color:var(--txt)">${dinero(s.total_facturado)}</b></span>
+        <div class="acciones"><button class="btn btn-sec btn-chico" data-a="agenda-medico" data-id="${m.id_medico}">Agenda</button><button class="btn btn-sec btn-chico" data-a="editar-medico" data-id="${m.id_medico}">Editar</button></div></div></div>`;
+  }).join("")}</div>`;
 };
-
 async function editarMedico(id) {
   const m = await api(`/medicos/${id}`);
-  formulario({
-    titulo: "Editar médico", campos: camposMedico(), valores: m,
-    guardar: async (d) => { await api(`/medicos/${id}`, { method: "PUT", body: d }); toast("Médico actualizado"); recargar(); },
-  });
+  formulario({ titulo: "Editar médico", campos: camposMedico(), valores: m, guardar: async (d) => { await api(`/medicos/${id}`, { method: "PUT", body: d }); toast("Médico actualizado"); recargar(); } });
 }
-
 async function detalleMedico(id) {
   const [m, horarios, agenda] = await Promise.all([api(`/medicos/${id}`), api(`/medicos/${id}/horarios`), api(`/medicos/${id}/agenda`)]);
-  const porDia = {};
-  horarios.forEach((h) => (porDia[h.dia_semana] ??= []).push(`${h.hora_inicio.slice(0, 5)}–${h.hora_fin.slice(0, 5)}`));
-  const hoy = new Date(), ini = `${hoy.getFullYear()}-01-01`;
-  const md = abrirModal({
-    titulo: `${esc(nombreCompleto(m))} · ${esc(nombreEsp(m.id_especialidad))}`,
-    grande: true,
-    cuerpo: `<div class="seccion-titulo" style="margin-top:0">Horario semanal</div>
-      <div class="detalle-grid">${Object.entries(porDia).map(([d, f]) => `<div><span>${DIAS[d]}</span>${f.join(" · ")}</div>`).join("") || "Sin horario"}</div>
-      <div class="seccion-titulo">Facturación (fn_total_facturado)</div>
-      <div class="filtros" style="margin-bottom:0">
-        <div class="campo"><label>Desde</label><input type="date" id="fd" value="${ini}"></div>
-        <div class="campo"><label>Hasta</label><input type="date" id="fh" value="${iso(hoy)}"></div>
-        <button class="btn btn-sec" id="calc">Calcular</button><div class="kpi-valor" id="total" style="margin-left:10px"></div>
-      </div>
-      <div class="seccion-titulo">Agenda (${agenda.length} citas)</div>
-      ${agenda.length ? `<table><thead><tr><th>Fecha</th><th>Paciente</th><th>Motivo</th><th>Estado</th></tr></thead><tbody>
-        ${agenda.map((c) => `<tr><td>${fechaHora(c.fecha_hora)}</td><td>${esc(c.paciente)}</td><td>${esc(c.motivo || "—")}</td><td>${badge(c.estado)}</td></tr>`).join("")}
-      </tbody></table>` : '<div class="vacio">Sin citas</div>'}`,
-  });
+  const porDia = {}; horarios.forEach((h) => (porDia[h.dia_semana] ??= []).push(`${h.hora_inicio.slice(0, 5)}–${h.hora_fin.slice(0, 5)}`));
+  const hoy = new Date(), md = abrirModal({ titulo: `${esc(nombreCompleto(m))} · ${esc(nombreEsp(m.id_especialidad))}`, grande: true,
+    cuerpo: `<div class="sec-tit" style="margin-top:0">Horario semanal</div><div class="det-grid">${Object.entries(porDia).map(([d, f]) => `<div><span>${DIAS[d]}</span>${f.join(" · ")}</div>`).join("") || "Sin horario"}</div>
+      <div class="sec-tit">Facturación ${OBJ("fn", "fn_total_facturado")}</div>
+      <div class="filtros" style="margin-bottom:0"><div class="campo"><label>Desde</label><input type="date" id="fd" value="${hoy.getFullYear()}-01-01"></div><div class="campo"><label>Hasta</label><input type="date" id="fh" value="${iso(hoy)}"></div>
+        <button class="btn btn-sec" id="calc">Calcular</button><div class="kpi-val" id="total"></div></div>
+      <div class="sec-tit">Agenda (${agenda.length} citas)</div>${agenda.length ? `<table><thead><tr><th>Fecha</th><th>Paciente</th><th>Motivo</th><th>Estado</th></tr></thead><tbody>${agenda.map((c) => `<tr><td>${fechaHora(c.fecha_hora)}</td><td>${esc(c.paciente)}</td><td>${esc(c.motivo || "—")}</td><td>${badge(c.estado)}</td></tr>`).join("")}</tbody></table>` : vacio("Sin citas")}` });
   const calc = async () => { const r = await api(`/medicos/${id}/facturado?desde=${$("#fd", md).value}&hasta=${$("#fh", md).value}`); $("#total", md).textContent = dinero(r.total); };
   $("#calc", md).onclick = calc; calc();
 }
 
 // =====================================================================
-// FARMACIA / INVENTARIO
+// FARMACIA
 // =====================================================================
 const CAMPOS_MED = [
-  { n: "nombre", l: "Nombre y concentración", req: true, ancho: true },
-  { n: "presentacion", l: "Presentación" },
-  { n: "precio_unitario", l: "Precio unitario", tipo: "number", req: true },
-  { n: "stock", l: "Stock actual", tipo: "number", req: true },
+  { n: "nombre", l: "Nombre y concentración", req: true, ancho: true }, { n: "presentacion", l: "Presentación" },
+  { n: "precio_unitario", l: "Precio unitario", tipo: "number", req: true }, { n: "stock", l: "Stock actual", tipo: "number", req: true },
   { n: "stock_minimo", l: "Stock mínimo", tipo: "number", req: true, def: 10 },
 ];
 let soloBajo = false;
-
 vistas.inventario = async (el) => {
-  const inv = await api(`/reportes/inventario?solo_bajo=${soloBajo}`);
-  el.innerHTML = cabecera("Farmacia", "Inventario de medicamentos. El stock se descuenta automáticamente al recetar (trigger).",
-    `<button class="btn" id="nuevo">${ICONO.mas} Nuevo medicamento</button>`) + `
-    <div class="tarjeta">
-      <div class="tarjeta-cab"><div class="tabs"><button class="${soloBajo ? "" : "activo"}" id="tTodos">Todos</button>
-        <button class="${soloBajo ? "activo" : ""}" id="tBajo">Stock bajo</button></div></div>
-      <div class="tabla-wrap">${inv.length ? `<table><thead><tr><th>Medicamento</th><th>Stock</th><th>Mínimo</th><th>Nivel</th><th>Unid. recetadas</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-        ${inv.map((i) => `<tr><td><b>${esc(i.nombre)}</b><div class="td-sub">${esc(i.presentacion || "")}</div></td>
-          <td><b>${i.stock}</b></td><td>${i.stock_minimo}</td>
-          <td style="min-width:120px"><div class="barra ${i.estado_stock === "BAJO" ? "roja" : ""}"><div style="width:${Math.min(100, (100 * i.stock) / Math.max(1, i.stock_minimo * 5))}%"></div></div></td>
-          <td>${i.unidades_recetadas}</td><td><span class="badge b-${i.estado_stock}">${i.estado_stock}</span></td>
-          <td><div class="acciones"><button class="btn btn-sec btn-chico" onclick="editarMedicamento(${i.id_medicamento})">Editar / reabastecer</button>
-            <button class="btn btn-texto btn-chico" style="color:var(--error)" onclick="eliminar('medicamentos', ${i.id_medicamento}, '${esc(i.nombre)}')">Eliminar</button></div></td></tr>`).join("")}
-      </tbody></table>` : '<div class="vacio">Ningún medicamento con stock bajo 🎉</div>'}</div>
-    </div>`;
-  $("#tTodos").onclick = () => { soloBajo = false; recargar(); };
-  $("#tBajo").onclick = () => { soloBajo = true; recargar(); };
-  $("#nuevo").onclick = () => formulario({
-    titulo: "Nuevo medicamento", campos: CAMPOS_MED,
-    guardar: async (d) => { await api("/medicamentos", { method: "POST", body: d }); toast("Medicamento agregado"); recargar(); },
-  });
+  const [inv, todos] = await Promise.all([api(`/reportes/inventario?solo_bajo=${soloBajo}`), api("/medicamentos?limit=500")]);
+  const precio = Object.fromEntries(todos.map((x) => [x.id_medicamento, Number(x.precio_unitario)]));
+  const valor = todos.reduce((s, x) => s + x.stock * Number(x.precio_unitario), 0), bajos = inv.filter((i) => i.estado_stock === "BAJO").length;
+  el.innerHTML = cabecera("Farmacia", "Inventario de medicamentos. El stock se descuenta solo al recetar (trigger).",
+    `<button class="btn btn-sec" id="csv">${ICONO.desc} CSV</button><button class="btn" data-a="nuevo-med">${ICONO.mas} Nuevo medicamento</button>`) + `
+    <div class="grid g-kpi">${kpi(ICONO.caja, "var(--pri)", todos.length, "Medicamentos")}${kpi(ICONO.plata, "var(--ok)", valor, "Valor del inventario", "", "dinero")}${kpi(ICONO.alerta, bajos ? "var(--err)" : "var(--ok)", soloBajo ? inv.length : todos.filter((x) => x.stock <= x.stock_minimo).length, "En stock bajo")}</div>
+    <div class="card"><div class="card-cab"><div class="tabs"><button class="${soloBajo ? "" : "activo"}" id="tTodos">Todos</button><button class="${soloBajo ? "activo" : ""}" id="tBajo">Stock bajo</button></div></div>
+      <div class="tabla-wrap">${inv.length ? `<table><thead><tr><th>Medicamento</th><th>Stock</th><th>Mínimo</th><th>Nivel</th><th>Precio</th><th>Recetadas</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${inv.map((i) => `<tr>
+        <td><b>${esc(i.nombre)}</b><div class="sub">${esc(i.presentacion || "")}</div></td><td><b>${i.stock}</b></td><td>${i.stock_minimo}</td>
+        <td style="min-width:130px"><div class="barra ${i.estado_stock === "BAJO" ? "roja" : "verde"}"><div data-w="${Math.min(100, (100 * i.stock) / Math.max(1, i.stock_minimo * 4))}"></div></div></td>
+        <td>${dinero(precio[i.id_medicamento])}</td><td>${i.unidades_recetadas}</td><td><span class="badge b-${i.estado_stock}">${i.estado_stock === "BAJO" ? "Bajo" : "OK"}</span></td>
+        <td><div class="acciones"><button class="btn btn-ok btn-chico" data-a="reabastecer" data-id="${i.id_medicamento}" data-nom="${esc(i.nombre)}">+ Reabastecer</button><button class="btn btn-sec btn-chico" data-a="editar-med" data-id="${i.id_medicamento}">Editar</button>
+        <button class="btn btn-texto btn-chico" style="color:var(--err)" data-a="eliminar" data-rec="medicamentos" data-id="${i.id_medicamento}" data-nom="${esc(i.nombre)}">Eliminar</button></div></td></tr>`).join("")}</tbody></table>` : vacio("Ningún medicamento con stock bajo 🎉")}</div></div>`;
+  $("#tTodos").onclick = () => { soloBajo = false; recargar(); }; $("#tBajo").onclick = () => { soloBajo = true; recargar(); };
+  $("#csv").onclick = () => descargarCSV("inventario", inv);
 };
-
+async function reabastecer(id, nombre) {
+  const m = abrirModal({ titulo: `Reabastecer · ${esc(nombre)}`, cuerpo: `<div class="campo"><label>Unidades a agregar</label><input type="number" id="cant" min="1" value="50"></div>`,
+    pie: `<button class="btn btn-sec" data-cerrar>Cancelar</button><button class="btn btn-ok" id="ok">Agregar al stock</button>` });
+  $("#ok", m).onclick = async () => {
+    const cant = Number($("#cant", m).value); if (!(cant > 0)) return toast("Ingrese una cantidad válida", "error");
+    try { const x = await api(`/medicamentos/${id}`); await api(`/medicamentos/${id}`, { method: "PATCH", body: { stock: x.stock + cant } }); m.cerrar(); toast(`${cant} unidades agregadas a ${nombre}`); recargar(); } catch (e) { toast(e.message, "error"); }
+  };
+}
 async function editarMedicamento(id) {
   const m = await api(`/medicamentos/${id}`);
-  formulario({
-    titulo: "Editar medicamento", campos: CAMPOS_MED, valores: m,
-    guardar: async (d) => { await api(`/medicamentos/${id}`, { method: "PUT", body: d }); toast("Medicamento actualizado"); recargar(); },
-  });
+  formulario({ titulo: "Editar medicamento", campos: CAMPOS_MED, valores: m, guardar: async (d) => { await api(`/medicamentos/${id}`, { method: "PUT", body: d }); toast("Medicamento actualizado"); recargar(); } });
 }
 
 // =====================================================================
 // REPORTES
 // =====================================================================
 vistas.reportes = async (el) => {
-  const [resumen, auditoria] = await Promise.all([api("/reportes/medicos"), api("/reportes/auditoria?limit=100")]);
+  const [resumen, auditoria, serie] = await Promise.all([api("/reportes/medicos"), api("/reportes/auditoria?limit=60"), api("/reportes/serie-diaria?atras=29&adelante=0")]);
   const tot = (k) => resumen.reduce((s, r) => s + Number(r[k]), 0);
-  el.innerHTML = cabecera("Reportes", "Indicadores generados con la vista vw_resumen_medico y la auditoría automática") + `
-    <div class="grid grid-kpi">
-      ${kpi(ICONO.cal, "i-azul", tot("total_citas"), "Citas totales")}
-      ${kpi(ICONO.ok, "i-verde", tot("atendidas"), "Atendidas")}
-      ${kpi(ICONO.alerta, "i-rojo", tot("inasistencias"), "Inasistencias")}
-      ${kpi(ICONO.plata, "i-ambar", dinero(tot("total_facturado")), "Facturación total")}
-    </div>
-    <div class="tarjeta" style="margin-bottom:18px"><h2>Desempeño por médico</h2><div class="tabla-wrap"><table>
-      <thead><tr><th>Médico</th><th>Total</th><th>Programadas</th><th>Atendidas</th><th>Canceladas</th><th>No asistió</th><th>% inasistencia</th><th>Facturado</th></tr></thead>
-      <tbody>${resumen.map((r) => `<tr><td><b>${esc(r.medico)}</b><div class="td-sub">${esc(r.especialidad)}</div></td>
-        <td>${r.total_citas}</td><td>${r.programadas}</td><td>${r.atendidas}</td><td>${r.canceladas}</td><td>${r.inasistencias}</td>
-        <td style="min-width:140px"><div style="display:flex;gap:8px;align-items:center"><div class="barra roja" style="flex:1"><div style="width:${r.pct_inasistencia || 0}%"></div></div>${r.pct_inasistencia ?? 0}%</div></td>
-        <td><b>${dinero(r.total_facturado)}</b></td></tr>`).join("")}</tbody></table></div></div>
-    <div class="tarjeta"><h2>Auditoría de citas (trigger trg_auditoria_cita)</h2><div class="tabla-wrap"><table>
-      <thead><tr><th>Fecha del evento</th><th>Cita</th><th>Operación</th><th>Cambio</th><th>Usuario BD</th></tr></thead>
-      <tbody>${auditoria.map((a) => `<tr><td>${fechaHora(a.fecha_evento)}</td>
-        <td><button class="btn btn-texto btn-chico" onclick="verCita(${a.id_cita})">#${a.id_cita}</button></td>
-        <td><span class="badge b-${a.operacion}">${a.operacion}</span></td>
-        <td>${a.operacion === "INSERT" ? `Creada · ${ESTADOS[a.estado_nuevo]} · ${fechaHora(a.fecha_nueva)}` :
-          `${ESTADOS[a.estado_anterior] || "—"} → ${ESTADOS[a.estado_nuevo] || "—"}`}</td>
-        <td>${esc(a.usuario_bd)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  const lineaFact = (() => { // área de facturación diaria
+    const W = 760, H = 190, ml = 40, mb = 22, mt = 10, max = Math.max(1, ...serie.map((s) => Number(s.facturado))), n = serie.length;
+    const pts = serie.map((s, i) => [ml + (i * (W - ml)) / (n - 1), H - mb - (Number(s.facturado) / max) * (H - mb - mt)]);
+    const ruta = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pri)" stop-opacity=".35"/><stop offset="1" stop-color="var(--pri)" stop-opacity="0"/></linearGradient></defs>
+      ${[0, 1, 2, 3].map((i) => { const y = H - mb - (i / 3) * (H - mb - mt); return `<line class="eje" x1="${ml}" x2="${W}" y1="${y}" y2="${y}" stroke-dasharray="3 4"/><text x="${ml - 6}" y="${y + 3}" text-anchor="end">${dineroC((max * i) / 3)}</text>`; }).join("")}
+      <path d="${ruta} L${W} ${H - mb} L${ml} ${H - mb}Z" fill="url(#gr)"/><path d="${ruta}" fill="none" stroke="var(--pri)" stroke-width="2.5" stroke-linejoin="round"/>
+      ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--pri)" class="col" data-tip="<b>${fecha(serie[i].dia + "T00:00")}</b><br>Facturado: ${dinero(serie[i].facturado)}<br>${serie[i].atendidas} atendidas"/>`).join("")}
+      ${serie.map((s, i) => (i % 4 === 0 ? `<text x="${pts[i][0]}" y="${H - 6}" text-anchor="middle">${Number(s.dia.slice(8))} ${MESES[Number(s.dia.slice(5, 7)) - 1]}</text>` : "")).join("")}</svg>`;
+  })();
+  el.innerHTML = cabecera("Reportes", `Indicadores de ${OBJ("vw", "vw_resumen_medico")} y de la auditoría automática ${OBJ("trg", "trg_auditoria_cita")}`,
+    `<button class="btn btn-sec" id="csvM">${ICONO.desc} Médicos CSV</button><button class="btn btn-sec" id="csvA">${ICONO.desc} Auditoría CSV</button><button class="btn btn-sec" onclick="print()">${ICONO.print} Imprimir</button>`) + `
+    <div class="grid g-kpi">${kpi(ICONO.cal, "var(--pri)", tot("total_citas"), "Citas totales")}${kpi(ICONO.ok, "var(--ok)", tot("atendidas"), "Atendidas")}
+      ${kpi(ICONO.alerta, "var(--err)", tot("inasistencias"), "Inasistencias")}${kpi(ICONO.plata, "var(--warn)", tot("total_facturado"), "Facturación total", "", "dinero")}</div>
+    <div class="card" style="margin-bottom:18px"><h2>Facturación diaria · últimos 30 días</h2>${lineaFact}</div>
+    <div class="card" style="margin-bottom:18px"><h2>Desempeño por médico</h2><div class="tabla-wrap"><table>
+      <thead><tr><th>Médico</th><th>Total</th><th>Program.</th><th>Atend.</th><th>Cancel.</th><th>No asistió</th><th>% inasistencia</th><th>Facturado</th></tr></thead>
+      <tbody>${resumen.map((r) => `<tr><td><b>${esc(r.medico)}</b><div class="sub">${esc(r.especialidad)}</div></td><td>${r.total_citas}</td><td>${r.programadas}</td><td>${r.atendidas}</td><td>${r.canceladas}</td><td>${r.inasistencias}</td>
+        <td style="min-width:150px"><div style="display:flex;gap:8px;align-items:center"><div class="barra roja" style="flex:1"><div data-w="${r.pct_inasistencia || 0}"></div></div>${r.pct_inasistencia ?? 0}%</div></td><td><b>${dinero(r.total_facturado)}</b></td></tr>`).join("")}</tbody></table></div></div>
+    <div class="card"><h2>Auditoría de citas</h2><div class="linea">${auditoria.slice(0, 25).map((a) => `<div class="evento ${a.operacion}"><b>${fechaHora(a.fecha_evento)}</b> · <a href="#" data-a="ver-cita" data-id="${a.id_cita}" style="color:var(--pri)">cita #${a.id_cita}</a> <span class="badge b-${a.operacion}">${a.operacion}</span>
+      <div class="sub">${a.operacion === "INSERT" ? `Creada · ${ESTADOS[a.estado_nuevo]} · ${fechaHora(a.fecha_nueva)}` : `${ESTADOS[a.estado_anterior] || "—"} → ${ESTADOS[a.estado_nuevo] || "—"}`} · ${esc(a.usuario_app || a.usuario_bd)}</div></div>`).join("")}</div></div>`;
+  $("#csvM").onclick = () => descargarCSV("resumen_medicos", resumen); $("#csvA").onclick = () => descargarCSV("auditoria_citas", auditoria);
 };
 
 // =====================================================================
 // ESPECIALIDADES
 // =====================================================================
-const CAMPOS_ESP = [
-  { n: "nombre", l: "Nombre", req: true },
-  { n: "valor_consulta", l: "Valor de la consulta", tipo: "number", req: true },
-  { n: "descripcion", l: "Descripción", tipo: "textarea", ancho: true },
-];
-
+const CAMPOS_ESP = [{ n: "nombre", l: "Nombre", req: true }, { n: "valor_consulta", l: "Valor de la consulta", tipo: "number", req: true }, { n: "descripcion", l: "Descripción", tipo: "textarea", ancho: true }];
 vistas.especialidades = async (el) => {
   const [esp] = await Promise.all([api("/especialidades"), cargarCatalogos()]);
-  el.innerHTML = cabecera("Especialidades", "El valor de la consulta depende de la especialidad",
-    `<button class="btn" id="nuevo">${ICONO.mas} Nueva especialidad</button>`) + `
-    <div class="tarjeta"><div class="tabla-wrap"><table>
-      <thead><tr><th>Especialidad</th><th>Descripción</th><th>Médicos</th><th>Valor consulta</th><th>Acciones</th></tr></thead>
-      <tbody>${esp.map((e) => `<tr><td><b>${esc(e.nombre)}</b></td><td>${esc(e.descripcion || "—")}</td>
-        <td>${cat.medicos.filter((m) => m.id_especialidad === e.id_especialidad).length}</td>
-        <td><b>${dinero(e.valor_consulta)}</b></td>
-        <td><div class="acciones"><button class="btn btn-sec btn-chico" onclick="editarEsp(${e.id_especialidad})">Editar</button>
-          <button class="btn btn-texto btn-chico" style="color:var(--error)" onclick="eliminar('especialidades', ${e.id_especialidad}, '${esc(e.nombre)}')">Eliminar</button></div></td></tr>`).join("")}
-      </tbody></table></div></div>`;
-  $("#nuevo").onclick = () => formulario({
-    titulo: "Nueva especialidad", campos: CAMPOS_ESP,
-    guardar: async (d) => { await api("/especialidades", { method: "POST", body: d }); toast("Especialidad creada"); recargar(); },
-  });
+  el.innerHTML = cabecera("Especialidades", "El valor de la consulta depende de la especialidad (3FN)", `<button class="btn" data-a="nueva-esp">${ICONO.mas} Nueva especialidad</button>`) + `
+    <div class="card"><div class="tabla-wrap"><table><thead><tr><th>Especialidad</th><th>Descripción</th><th>Médicos</th><th>Valor consulta</th><th>Acciones</th></tr></thead>
+    <tbody>${esp.map((e) => `<tr><td><b>${esc(e.nombre)}</b></td><td>${esc(e.descripcion || "—")}</td><td>${cat.medicos.filter((m) => m.id_especialidad === e.id_especialidad).length}</td><td><b>${dinero(e.valor_consulta)}</b></td>
+      <td><div class="acciones"><button class="btn btn-sec btn-chico" data-a="editar-esp" data-id="${e.id_especialidad}">Editar</button><button class="btn btn-texto btn-chico" style="color:var(--err)" data-a="eliminar" data-rec="especialidades" data-id="${e.id_especialidad}" data-nom="${esc(e.nombre)}">Eliminar</button></div></td></tr>`).join("")}</tbody></table></div></div>`;
 };
-
 async function editarEsp(id) {
   const e = await api(`/especialidades/${id}`);
-  formulario({
-    titulo: "Editar especialidad", campos: CAMPOS_ESP, valores: e,
-    guardar: async (d) => { await api(`/especialidades/${id}`, { method: "PUT", body: d }); toast("Especialidad actualizada"); recargar(); },
-  });
+  formulario({ titulo: "Editar especialidad", campos: CAMPOS_ESP, valores: e, guardar: async (d) => { await api(`/especialidades/${id}`, { method: "PUT", body: d }); toast("Especialidad actualizada"); recargar(); } });
 }
+
+// =====================================================================
+// LABORATORIO BD  (demostraciones para la sustentación)
+// =====================================================================
+const L = { ok: (t) => `<span class="ok">✔ ${esc(t)}</span>`, no: (t) => `<span class="no">✘ ${esc(t)}</span>`, dim: (t) => `<span class="dim">${esc(t)}</span>`, t: esc };
+async function primerTurnoLibre() {
+  await cargarCatalogos();
+  for (let d = 1; d <= 10; d++) {
+    const dia = iso(sumarDias(new Date(), d));
+    for (const med of cat.medicos.filter((x) => x.activo)) {
+      const r = await api(`/medicos/${med.id_medico}/turnos-libres?fecha=${dia}`);
+      if (r.turnos.length > 1) return { med, turno: r.turnos[Math.floor(r.turnos.length / 2)] };
+    }
+  }
+  throw new Error("No hay turnos libres en los próximos 10 días");
+}
+const LAB = [
+  { id: "doble", t: "Doble reserva del mismo turno", d: "Dos pacientes piden el mismo médico a la misma hora. La BD rechaza la segunda reserva.", objs: ["sp_agendar_cita", "fn_medico_disponible", "ux_cita_medico_fecha"],
+    run: async (out) => {
+      const { med, turno } = await primerTurnoLibre(); const [a, b] = cat.pacientes;
+      out(L.dim(`Médico: ${nombreCompleto(med)} · turno ${fechaHora(turno)}`));
+      const c1 = await api("/citas", { method: "POST", body: { id_paciente: a.id_paciente, id_medico: med.id_medico, fecha_hora: turno, motivo: "Prueba de laboratorio" } });
+      out(L.ok(`Paciente ${nombreCompleto(a)} agendado (cita #${c1.id_cita})`));
+      try { await api("/citas", { method: "POST", body: { id_paciente: b.id_paciente, id_medico: med.id_medico, fecha_hora: turno, motivo: "Prueba de laboratorio" } }); out(L.no("¡La segunda cita se aceptó! (no debería)")); }
+      catch (e) { out(L.ok(`Segunda reserva RECHAZADA por la BD → ${e.message}`)); }
+      await api(`/citas/${c1.id_cita}/cancelar`, { method: "POST" }); out(L.dim(`Limpieza: cita #${c1.id_cita} cancelada (queda en la auditoría)`));
+    } },
+  { id: "rollback", t: "Rollback por stock insuficiente", d: "Atiende una cita recetando más unidades de las disponibles. Nada se guarda: ni consulta, ni pago, ni descuento.", objs: ["sp_atender_cita", "trg_descontar_stock"],
+    run: async (out) => {
+      const prog = (await api("/citas?estado=PROGRAMADA")).find(puedeAtender); if (!prog) throw new Error("No hay citas de hoy por atender (reinicie los datos con docker compose down -v)");
+      await cargarCatalogos(); const med = [...cat.medicamentos].sort((a, b) => a.stock - b.stock)[0], pedir = med.stock + 500;
+      out(L.dim(`Cita #${prog.id_cita} (${prog.paciente}) · ${med.nombre} stock actual: ${med.stock} · se recetan ${pedir}`));
+      try { await api(`/citas/${prog.id_cita}/atender`, { method: "POST", body: { diagnostico: "Prueba", metodo_pago: "EFECTIVO", medicamentos: [{ id_medicamento: med.id_medicamento, cantidad: pedir }] } }); out(L.no("Se atendió (no debería)")); }
+      catch (e) { out(L.ok(`ROLLBACK → ${e.message}`)); }
+      const [m2, c2] = [await api(`/medicamentos/${med.id_medicamento}`), await api(`/citas/${prog.id_cita}`)];
+      out(L.ok(`Stock después: ${m2.stock} (sin cambios)`)); out(L.ok(`Estado de la cita: ${c2.estado} · sin consulta ni pago (${c2.valor_pagado ?? "sin pago"})`));
+    } },
+  { id: "futura", t: "Atender una cita de otro día", d: "Intenta atender una cita programada para la semana próxima: sp_atender_cita lo impide.", objs: ["sp_atender_cita"],
+    run: async (out) => {
+      const f = (await api("/citas?estado=PROGRAMADA")).find((c) => !puedeAtender(c)); if (!f) throw new Error("No hay citas futuras para probar");
+      out(L.dim(`Cita #${f.id_cita} (${f.paciente}) · ${fechaHora(f.fecha_hora)}`));
+      try { await api(`/citas/${f.id_cita}/atender`, { method: "POST", body: { diagnostico: "Prueba", metodo_pago: "EFECTIVO", medicamentos: [] } }); out(L.no("Se atendió (no debería)")); }
+      catch (e) { out(L.ok(`Rechazada → ${e.message}`)); }
+    } },
+  { id: "pasado", t: "Cita en el pasado", d: "Intenta agendar una cita en una fecha que ya pasó.", objs: ["sp_agendar_cita", "trg_validar_cita"],
+    run: async (out) => {
+      await cargarCatalogos(); const med = cat.medicos.find((x) => x.activo), p = cat.pacientes[2], f = iso(sumarDias(new Date(), -3)) + "T10:00:00";
+      out(L.dim(`Intento: ${nombreCompleto(p)} con ${nombreCompleto(med)} el ${fechaHora(f)}`));
+      try { await api("/citas", { method: "POST", body: { id_paciente: p.id_paciente, id_medico: med.id_medico, fecha_hora: f } }); out(L.no("Se aceptó (no debería)")); } catch (e) { out(L.ok(`Rechazada → ${e.message}`)); }
+    } },
+  { id: "fn", t: "Funciones SQL en vivo", d: "Invoca directamente las 3 funciones almacenadas a través de la API.", objs: ["fn_edad_paciente", "fn_medico_disponible", "fn_total_facturado"],
+    run: async (out) => {
+      await cargarCatalogos(); const p = cat.pacientes[0], med = cat.medicos[3], fh = iso(sumarDias(new Date(), 1)) + "T10:00:00", año = new Date().getFullYear();
+      const e = await api(`/pacientes/${p.id_paciente}/edad`); out(`fn_edad_paciente(${p.id_paciente}) → ${L.ok(e.edad + " años")}  ${L.dim("// " + nombreCompleto(p))}`);
+      const d = await api(`/medicos/${med.id_medico}/disponibilidad?fecha_hora=${fh}`); out(`fn_medico_disponible(${med.id_medico}, '${fh}') → ${d.disponible ? L.ok("TRUE") : L.no("FALSE")}`);
+      const f = await api(`/medicos/${med.id_medico}/facturado?desde=${año}-01-01&hasta=${iso(new Date())}`); out(`fn_total_facturado(${med.id_medico}, ${año}-01-01, hoy) → ${L.ok(dinero(f.total))}`);
+    } },
+  { id: "aud", t: "Auditoría automática", d: "Últimos eventos que el trigger trg_auditoria_cita escribió sin intervención de la API.", objs: ["trg_auditoria_cita", "auditoria_cita"],
+    run: async (out) => { (await api("/reportes/auditoria?limit=8")).forEach((a) => out(`${L.dim(fechaHora(a.fecha_evento))} cita #${a.id_cita} ${a.operacion} ${a.estado_anterior ? ESTADOS[a.estado_anterior] + " → " : ""}${ESTADOS[a.estado_nuevo] || ""}`)); } },
+  { id: "salud", t: "Estado de la base de datos", d: "Consulta /health: versión de PostgreSQL y hora del servidor (zona America/Bogota).", objs: ["version()", "now()"],
+    run: async (out) => { const h = await api("/health"); out(L.ok(h.postgres.split(",")[0])); out(L.dim(`Hora del servidor: ${h.hora_servidor}`)); } },
+];
+vistas.laboratorio = async (el) => {
+  el.innerHTML = cabecera("Laboratorio de la base de datos", "Escenarios listos para la sustentación: reglas de negocio, transacciones y triggers funcionando en vivo",
+    `<button class="btn btn-sec" id="abrirDock">🗄️ Ver actividad de la BD</button>`) + `
+    <div class="nota" style="margin:0 0 18px">Cada escenario ejecuta peticiones reales a la API. Los datos de prueba que crean se limpian solos; todo queda en la auditoría. Abra el panel <b>Actividad de la BD</b> para ver qué objeto de PostgreSQL atendió cada llamada.</div>
+    <div class="grid g-cards" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))">${LAB.map((s, i) => `<div class="card lab-card"><div style="display:flex;gap:12px;align-items:center"><div class="lab-num">${i + 1}</div><h2 style="margin:0">${s.t}</h2></div>
+      <div class="sub">${s.d}</div><div>${s.objs.map((o) => OBJ(o.startsWith("fn_") ? "fn" : o.startsWith("sp_") ? "sp" : o.startsWith("trg_") ? "trg" : "tbl", o)).join("")}</div>
+      <div><button class="btn btn-chico" data-a="lab" data-id="${s.id}">${ICONO.play} Ejecutar</button></div><div class="lab-out" id="out-${s.id}">${L.dim("Pulse Ejecutar…")}</div></div>`).join("")}</div>`;
+  $("#abrirDock").onclick = () => $("#dock").classList.add("abierto");
+};
+async function correrLab(id, btn) {
+  const s = LAB.find((x) => x.id === id), cont = $("#out-" + id); cont.innerHTML = ""; btn.disabled = true; $("#dock").classList.add("abierto");
+  const out = (h) => { cont.insertAdjacentHTML("beforeend", h + "\n"); };
+  try { await s.run(out); } catch (e) { out(L.no(e.message)); }
+  btn.disabled = false;
+}
+
+// =====================================================================
+// PALETA DE COMANDOS (Ctrl + K)
+// =====================================================================
+const COMANDOS = [
+  ["Ir al Panel", "#inicio", "nav"], ["Ir a la Agenda", "#citas", "nav"], ["Ir a Pacientes", "#pacientes", "nav"], ["Ir a Médicos", "#medicos", "nav"],
+  ["Ir a Farmacia", "#inventario", "nav"], ["Ir a Reportes", "#reportes", "nav"], ["Ir a Especialidades", "#especialidades", "nav"], ["Ir al Laboratorio BD", "#laboratorio", "nav"],
+  ["Agendar nueva cita", () => nuevaCita(), "acc"], ["Registrar nuevo paciente", () => acciones["nuevo-paciente"](), "acc"],
+  ["Cambiar tema claro / oscuro", () => alternarTema(), "acc"], ["Ver actividad de la BD", () => $("#dock").classList.toggle("abierto"), "acc"],
+];
+function abrirPaleta() {
+  if ($(".pal")) return;
+  const fondo = document.createElement("div"); fondo.className = "modal-fondo";
+  fondo.innerHTML = `<div class="pal" role="dialog" aria-label="Paleta de comandos"><input id="pq" placeholder="Busque un paciente, médico, cita o acción…" autocomplete="off"><div class="pal-res" id="pr"></div>
+    <div class="pal-pie"><span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> cerrar</span></div></div>`;
+  $("#modales").appendChild(fondo);
+  let items = [], sel = 0, t;
+  const cerrar = () => { fondo.remove(); document.removeEventListener("keydown", teclas); };
+  const pintar = () => {
+    let ult = "", h = "";
+    items.forEach((it, i) => { if (it.g !== ult) { h += `<div class="pal-gr">${it.g}</div>`; ult = it.g; } h += `<div class="pal-it ${i === sel ? "sel" : ""}" data-i="${i}">${it.ico}<span>${esc(it.t)}</span><span class="sub">${esc(it.s || "")}</span></div>`; });
+    $("#pr", fondo).innerHTML = h || `<div class="vacio">Sin resultados</div>`;
+    $$(".pal-it", fondo).forEach((e) => { e.onclick = () => ejecutar(items[e.dataset.i]); e.onmousemove = () => { sel = Number(e.dataset.i); $$(".pal-it", fondo).forEach((x) => x.classList.toggle("sel", x === e)); }; });
+    $(".pal-it.sel", fondo)?.scrollIntoView({ block: "nearest" });
+  };
+  const ejecutar = (it) => { cerrar(); if (typeof it.f === "string") location.hash = it.f; else it.f(); };
+  const buscarCmd = (q) => COMANDOS.filter(([t]) => !q || t.toLowerCase().includes(q.toLowerCase())).map(([t, f, k]) => ({ g: k === "nav" ? "Ir a" : "Acciones", t, f, ico: k === "nav" ? "➜" : "⚡" }));
+  const actualizar = async () => {
+    const q = $("#pq", fondo).value.trim(); items = buscarCmd(q); sel = 0; pintar();
+    if (q.length >= 2) {
+      try {
+        const r = await api("/buscar?q=" + encodeURIComponent(q)); if ($("#pq", fondo)?.value.trim() !== q) return;
+        const vivos = [
+          ...r.pacientes.map((p) => ({ g: "Pacientes", t: p.nombre, s: p.doc, ico: "👤", f: () => historialPaciente(p.id_paciente) })),
+          ...r.medicos.map((m) => ({ g: "Médicos", t: m.nombre, s: m.especialidad, ico: "🩺", f: () => detalleMedico(m.id_medico) })),
+          ...r.citas.map((c) => ({ g: "Citas", t: `#${c.id_cita} · ${c.paciente}`, s: `${fechaHora(c.fecha_hora)} · ${ESTADOS[c.estado]}`, ico: "📅", f: () => verCita(c.id_cita) }))];
+        items = [...vivos, ...items]; pintar();
+      } catch { /* ignorar */ }
+    }
+  };
+  const teclas = (e) => {
+    if (e.key === "Escape") cerrar();
+    else if (e.key === "ArrowDown") { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); pintar(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); sel = Math.max(0, sel - 1); pintar(); }
+    else if (e.key === "Enter" && items[sel]) { e.preventDefault(); ejecutar(items[sel]); }
+  };
+  document.addEventListener("keydown", teclas);
+  fondo.addEventListener("mousedown", (e) => { if (e.target === fondo) cerrar(); });
+  $("#pq", fondo).oninput = () => { clearTimeout(t); t = setTimeout(actualizar, 160); };
+  $("#pq", fondo).focus(); actualizar();
+}
+
+// =====================================================================
+// ACCIONES (delegación de eventos: sin onclick inline)
+// =====================================================================
+const acciones = {
+  "nueva-cita": () => (location.hash === "#citas" ? nuevaCita() : (location.hash = "#citas", setTimeout(nuevaCita, 350))),
+  "nueva-cita-slot": (d) => nuevaCita({ medico: ec.calMedico, fecha: d.fecha, hora: d.hora }),
+  "agendar-a": (d) => nuevaCita({ paciente: d.id }),
+  "ver-cita": (d) => verCita(d.id), atender: (d) => atenderCita(d.id), cancelar: (d) => cambiarEstado(d.id, "cancelar"), inasistencia: (d) => cambiarEstado(d.id, "inasistencia"),
+  historial: (d) => historialPaciente(d.id), "editar-paciente": (d) => editarPaciente(d.id),
+  "nuevo-paciente": () => formulario({ titulo: "Nuevo paciente", campos: CAMPOS_PACIENTE, guardar: async (v) => { const p = await api("/pacientes", { method: "POST", body: v }); toast(`Paciente ${p.nombres} registrado`); recargar(); } }),
+  "nuevo-medico": async () => { await cargarCatalogos(); formulario({ titulo: "Nuevo médico", campos: camposMedico(), guardar: async (v) => {
+      await api("/medicos/con-horario", { method: "POST", body: v });
+      toast("Médico registrado con horario L–V 8–12 y 14–18 (una sola transacción)", "ok", OBJ("sp", "sp_registrar_medico")); recargar(); } }); },
+  "editar-medico": (d) => editarMedico(d.id), "agenda-medico": (d) => detalleMedico(d.id),
+  "nuevo-med": () => formulario({ titulo: "Nuevo medicamento", campos: CAMPOS_MED, guardar: async (v) => { await api("/medicamentos", { method: "POST", body: v }); toast("Medicamento agregado"); recargar(); } }),
+  "editar-med": (d) => editarMedicamento(d.id), reabastecer: (d) => reabastecer(d.id, d.nom),
+  "nueva-esp": () => formulario({ titulo: "Nueva especialidad", campos: CAMPOS_ESP, guardar: async (v) => { await api("/especialidades", { method: "POST", body: v }); toast("Especialidad creada"); recargar(); } }),
+  "editar-esp": (d) => editarEsp(d.id), eliminar: (d) => eliminar(d.rec, d.id, d.nom),
+  "csv-citas": async () => descargarCSV("citas", await api("/citas")),
+  "csv-citas-vista": () => descargarCSV("citas_filtradas", ultimasCitas.length ? ultimasCitas : []),
+  lab: (d, el) => correrLab(d.id, el), operador: () => pedirOperador(true),
+};
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-a]"); if (!el) return;
+  e.preventDefault(); const fn = acciones[el.dataset.a]; if (fn) fn(el.dataset, el);
+});
+
+// ------------------------------------------------------------- tema, reloj, atajos
+function alternarTema() {
+  const n = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+  document.documentElement.dataset.tema = n; try { localStorage.setItem("sigec-tema", n); } catch { /* */ }
+  document.querySelector('meta[name="theme-color"]').content = n === "oscuro" ? "#060d19" : "#0b1f3a";
+}
+$("#btnTema").onclick = alternarTema;
+$("#btnLog").onclick = () => $("#dock").classList.toggle("abierto");
+$("#cerrarLog").onclick = () => $("#dock").classList.remove("abierto");
+$("#limpiarLog").onclick = () => { $("#dock-lista").innerHTML = ""; LOG.length = 0; };
+$("#hamb").onclick = () => $("#sidebar").classList.toggle("abierta");
+$("#abrirPaleta").onclick = abrirPaleta;
+$("#abrirPaleta").onkeydown = (e) => { if (e.key === "Enter") abrirPaleta(); };
+const tick = () => { $("#reloj").textContent = new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }); };
+tick(); setInterval(tick, 20000);
+document.addEventListener("keydown", (e) => {
+  const escribiendo = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); abrirPaleta(); }
+  else if (!escribiendo && !e.ctrlKey && !e.metaKey && !e.altKey && !$(".modal-fondo")) {
+    if (e.key === "n") acciones["nueva-cita"](); else if (e.key === "t") alternarTema(); else if (e.key === "`") $("#dock").classList.toggle("abierto"); else if (e.key === "/") { e.preventDefault(); abrirPaleta(); }
+  }
+});
 
 // ------------------------------------------------------------- arranque
 async function verificarBD() {
-  try {
-    await api("/health");
-    $("#punto-bd").className = "punto ok"; $("#texto-bd").textContent = "Base de datos conectada";
-  } catch {
-    $("#punto-bd").className = "punto mal"; $("#texto-bd").textContent = "Sin conexión a la BD";
-  }
+  try { await api("/health"); $("#punto-bd").className = "punto ok"; $("#texto-bd").textContent = "PostgreSQL conectado"; }
+  catch { $("#punto-bd").className = "punto mal"; $("#texto-bd").textContent = "Sin conexión a la BD"; }
 }
-verificarBD();
-setInterval(verificarBD, 30000);
+verificarBD(); setInterval(verificarBD, 30000);
+pintarOperador();
 navegar();
+setTimeout(() => pedirOperador(), 400);

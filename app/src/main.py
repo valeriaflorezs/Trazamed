@@ -2,21 +2,28 @@
 
 Documentación interactiva (Swagger): http://localhost:8000/docs
 """
+import base64
+import logging
+import os
+import re
+import secrets
+from urllib.parse import unquote
 from contextlib import asynccontextmanager
 
 import psycopg
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
-from .db import consultar_uno, pool
+from .db import consultar_uno, inicializar_esquema, pool, usuario_ctx
 from .routers import todos
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     pool.open(wait=True, timeout=60)  # espera a que la BD acepte conexiones
+    logging.getLogger("uvicorn").info("SIGEC BD: %s", inicializar_esquema())
     yield
     pool.close()
 
@@ -35,6 +42,37 @@ app = FastAPI(
 
 for router in todos:
     app.include_router(router)
+
+# Protección opcional (recomendada al publicar en Internet, p. ej. Railway):
+# si APP_PASSWORD está definida, toda la app pide usuario y contraseña (HTTP Basic).
+APP_USER = os.getenv("APP_USER", "sigec")
+APP_PASSWORD = os.getenv("APP_PASSWORD")
+
+
+def _operador(request: Request, usuario_basic: str | None) -> str | None:
+    """Nombre del operador: cabecera X-Usuario (la envía la interfaz) o el usuario HTTP Basic."""
+    crudo = unquote(request.headers.get("x-usuario", "")).strip()
+    limpio = re.sub(r"[^\w .@-]", "", crudo, flags=re.UNICODE)[:60].strip()
+    return limpio or usuario_basic
+
+
+@app.middleware("http")
+async def proteger(request: Request, call_next):
+    usuario_basic = None
+    if APP_PASSWORD and request.url.path != "/health":
+        ok = False
+        cab = request.headers.get("authorization", "")
+        if cab.lower().startswith("basic "):
+            try:
+                usuario, _, clave = base64.b64decode(cab[6:]).decode().partition(":")
+                ok = secrets.compare_digest(usuario, APP_USER) and secrets.compare_digest(clave, APP_PASSWORD)
+                usuario_basic = usuario if ok else None
+            except Exception:
+                ok = False
+        if not ok:
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="SIGEC"'})
+    usuario_ctx.set(_operador(request, usuario_basic))
+    return await call_next(request)
 
 
 # Traduce los errores de PostgreSQL a respuestas HTTP claras.

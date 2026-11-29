@@ -87,6 +87,7 @@ erDiagram
         int id_pago PK
         int id_cita FK,UK
         numeric valor
+        numeric valor_medicamentos
         varchar metodo
         timestamp fecha_pago
     }
@@ -99,6 +100,7 @@ erDiagram
         timestamp fecha_anterior
         timestamp fecha_nueva
         varchar usuario_bd
+        varchar usuario_app
         timestamp fecha_evento
     }
 ```

@@ -126,7 +126,12 @@ INSERT INTO cita (id_paciente, id_medico, fecha_hora, motivo, estado) VALUES
 (13, 6, pg_temp.f( 1, 3, '15:00'), 'Control prenatal',               'PROGRAMADA'), -- 22
 ( 3, 5, pg_temp.f( 1, 4, '11:00'), 'Revisión de lunar',              'PROGRAMADA'), -- 23
 ( 1, 2, pg_temp.f( 1, 5, '09:00'), 'Resultados de laboratorio',      'PROGRAMADA'), -- 24
-( 4, 4, pg_temp.f( 1, 5, '10:00'), 'Control de cardiología',         'PROGRAMADA'); -- 25
+( 4, 4, pg_temp.f( 1, 5, '10:00'), 'Control de cardiología',         'PROGRAMADA'), -- 25
+-- hoy (permiten atender o marcar inasistencia durante la demo)
+( 2, 2, CURRENT_DATE + TIME '09:00', 'Control de rutina',            'PROGRAMADA'), -- 26
+( 5, 7, CURRENT_DATE + TIME '10:00', 'Dolor de hombro',              'PROGRAMADA'), -- 27
+(10, 3, CURRENT_DATE + TIME '11:00', 'Control pediátrico',           'PROGRAMADA'), -- 28
+(14, 5, CURRENT_DATE + TIME '15:00', 'Revisión dermatológica',       'PROGRAMADA'); -- 29
 
 ALTER TABLE cita ENABLE TRIGGER trg_validar_cita;
 
@@ -174,10 +179,10 @@ FROM (VALUES
 JOIN consulta co ON co.id_cita = v.id_cita;
 
 -- ---------------------------------------------------------------------
--- Pagos de las citas atendidas (valor según la especialidad)
+-- Pagos de las citas atendidas (valor de la especialidad + medicamentos recetados)
 -- ---------------------------------------------------------------------
-INSERT INTO pago (id_cita, valor, metodo, fecha_pago)
-SELECT c.id_cita, e.valor_consulta, v.metodo, c.fecha_hora + INTERVAL '30 minutes'
+INSERT INTO pago (id_cita, valor, valor_medicamentos, metodo, fecha_pago)
+SELECT c.id_cita, e.valor_consulta + med.total, med.total, v.metodo, c.fecha_hora + INTERVAL '30 minutes'
 FROM (VALUES
     ( 1, 'EPS'), ( 2, 'EFECTIVO'), ( 3, 'TARJETA'), ( 4, 'EPS'),
     ( 5, 'TRANSFERENCIA'), ( 8, 'TARJETA'), ( 9, 'EPS'), (10, 'EFECTIVO'),
@@ -185,4 +190,11 @@ FROM (VALUES
 ) AS v(id_cita, metodo)
 JOIN cita c         ON c.id_cita = v.id_cita
 JOIN medico m       ON m.id_medico = c.id_medico
-JOIN especialidad e ON e.id_especialidad = m.id_especialidad;
+JOIN especialidad e ON e.id_especialidad = m.id_especialidad
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(fd.cantidad * md.precio_unitario), 0) AS total
+    FROM consulta co
+    JOIN formula_detalle fd ON fd.id_consulta = co.id_consulta
+    JOIN medicamento md     ON md.id_medicamento = fd.id_medicamento
+    WHERE co.id_cita = c.id_cita
+) AS med;

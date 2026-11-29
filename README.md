@@ -74,7 +74,10 @@ mismo contenedor de la API y consume sus endpoints. Tiene estas secciones:
 | Pacientes | CRUD, búsqueda e historial de citas | `fn_edad_paciente`, `vw_agenda_detallada` |
 | Médicos | Tarjetas con indicadores, CRUD, horario, agenda y facturación por rango | `fn_total_facturado`, `vw_resumen_medico` |
 | Farmacia | Inventario, alerta de stock bajo y reabastecimiento | `vw_inventario_medicamentos`, `trg_descontar_stock` |
-| Reportes | Desempeño por médico y bitácora de auditoría | `vw_resumen_medico`, `trg_auditoria_cita` |
+| Reportes | Facturación diaria, desempeño por médico, auditoría y exportación CSV | `vw_resumen_medico`, `trg_auditoria_cita` |
+| Laboratorio BD | Escenarios en vivo: doble reserva, rollback, cita en el pasado, funciones, auditoría | `sp_*`, `fn_*`, `trg_*` |
+
+Extras de la interfaz: tema claro/oscuro, paleta de comandos `Ctrl+K`, calendario semanal, gráficos SVG y un panel **Actividad de la BD** (tecla `` ` ``) que muestra qué función, procedimiento, vista o trigger ejecutó cada acción.
 | Especialidades | CRUD y valor de la consulta | — |
 
 Otros comandos útiles:
@@ -89,6 +92,11 @@ docker compose exec db psql -U sigec -d sigec   # consola SQL dentro del contene
 
 > Los scripts de `sql/` solo se ejecutan cuando el volumen está vacío. Si modifica
 > un script, use `docker compose down -v` y vuelva a levantar el proyecto.
+
+## Despliegue en la nube (Railway)
+
+`Dockerfile` y `railway.json` en la raíz permiten desplegar la API en Railway con su PostgreSQL gestionado;
+la API crea el esquema y los datos la primera vez. Guía paso a paso: [docs/RAILWAY.md](docs/RAILWAY.md).
 
 ## Estructura del repositorio
 
@@ -132,12 +140,13 @@ sigec/
 | Función | `fn_medico_disponible` | Valida horario, estado activo y cruces de citas |
 | Función | `fn_total_facturado` | Total facturado por un médico en un rango de fechas |
 | Procedimiento | `sp_agendar_cita` | Agenda con validaciones y bloqueo `FOR UPDATE` contra la concurrencia |
-| Procedimiento | `sp_atender_cita` | Consulta, fórmula, pago y cambio de estado en **una transacción** |
+| Procedimiento | `sp_atender_cita` | Consulta, fórmula, pago (consulta + medicamentos) y estado en **una transacción**; no atiende citas de días futuros |
+| Procedimiento | `sp_registrar_medico` | Alta de médico + horario L–V en una transacción |
 | Procedimiento | `sp_cambiar_estado_cita` | Cancelar o marcar inasistencia con reglas de estado |
 | Vista | `vw_agenda_detallada` | Cita + paciente + médico + especialidad + pago |
 | Vista | `vw_resumen_medico` | Citas por estado, % de inasistencia y facturación por médico |
 | Vista | `vw_inventario_medicamentos` | Stock, unidades recetadas y alerta de stock bajo |
-| Trigger | `trg_auditoria_cita` | Auditoría de creación y cambios de estado o fecha |
+| Trigger | `trg_auditoria_cita` | Auditoría de creación y cambios de estado o fecha, con operador de la app (`usuario_app`) y usuario de BD |
 | Trigger | `trg_validar_cita` | Impide citas en el pasado y cambios sobre citas cerradas |
 | Trigger | `trg_descontar_stock` | Descuenta el inventario al recetar y bloquea si no alcanza |
 
@@ -154,6 +163,7 @@ sigec/
 | GET | `/medicos/{id}/agenda` | `vw_agenda_detallada` |
 | GET | `/citas` (filtros: estado, médico, paciente, fechas) | `vw_agenda_detallada` |
 | POST | `/citas` | `sp_agendar_cita` + `trg_validar_cita` + `trg_auditoria_cita` |
+| POST | `/medicos/con-horario` | `sp_registrar_medico` |
 | POST | `/citas/{id}/atender` | `sp_atender_cita` + `trg_descontar_stock` |
 | POST | `/citas/{id}/cancelar`, `/citas/{id}/inasistencia` | `sp_cambiar_estado_cita` |
 | GET | `/citas/{id}/consulta` | consulta + fórmula |
@@ -167,7 +177,7 @@ llegan al cliente como JSON con un código HTTP adecuado (400, 404 o 409).
 ## Datos de prueba
 
 `06_seed.sql` carga 6 especialidades, 8 médicos con horarios, 20 pacientes,
-10 medicamentos y 25 citas: el historial de las dos semanas anteriores
+10 medicamentos y 29 citas: 4 programadas para hoy (para atender en la demo), el historial de las dos semanas anteriores
 (atendidas, canceladas e inasistencias, con consultas, fórmulas y pagos) y la
 agenda de la semana siguiente. Las fechas se calculan a partir del día actual,
 así la demo funciona cualquier día.
@@ -176,9 +186,9 @@ así la demo funciona cualquier día.
 
 | Integrante | Rol en la sustentación |
 |---|---|
-| _Nombre 1_ | Problema y alcance |
-| _Nombre 2_ | Modelo de datos |
-| _Nombre 3_ | Arquitectura y contenedores |
-| _Nombre 4_ | Funciones y procedimientos |
-| _Nombre 5_ | Vistas y triggers |
-| _Nombre 6_ | Demo en vivo y conclusiones |
+| Andrés Parejo | Problema y alcance |
+| Valeria Flórez | Modelo de datos |
+| Sara Ibañez | Arquitectura y contenedores |
+| Víctor Mendoza | Funciones y procedimientos |
+| Santiago Molina | Vistas y triggers |
+| Todo el equipo (conduce Valeria Flórez) | Demo en vivo y conclusiones |

@@ -38,6 +38,17 @@ horarios = crear_router_crud(
 )
 
 
+@medicos.post("/con-horario", status_code=201,
+              summary="Alta de médico + horario L-V en una transacción (sp_registrar_medico)")
+def registrar_medico(datos: Medico):
+    fila = consultar_uno(
+        "CALL sp_registrar_medico(%s, %s, %s, %s, %s, %s, %s, NULL)",
+        (datos.documento, datos.nombres, datos.apellidos, datos.registro_medico,
+         datos.email, datos.telefono, datos.id_especialidad),
+    )
+    return consultar_uno("SELECT * FROM medico WHERE id_medico = %s", (fila["p_id_medico"],))
+
+
 # ------------------------------------------------- Pacientes: función + vista
 @pacientes.get("/{id_}/edad", summary="Edad del paciente (función fn_edad_paciente)")
 def edad_paciente(id_: int):
@@ -230,4 +241,64 @@ def auditoria_general(limit: int = Query(50, ge=1, le=500)):
     return consultar("SELECT * FROM auditoria_cita ORDER BY id_auditoria DESC LIMIT %s", (limit,))
 
 
-todos = [especialidades, medicos, pacientes, medicamentos, horarios, citas, reportes]
+@reportes.get("/serie-diaria", summary="Citas por día y estado (vista vw_agenda_detallada)")
+def serie_diaria(atras: int = Query(14, ge=0, le=90), adelante: int = Query(14, ge=0, le=90)):
+    return consultar(
+        """
+        SELECT d::date AS dia,
+               COUNT(a.id_cita)                                  AS total,
+               COUNT(a.id_cita) FILTER (WHERE a.estado = 'ATENDIDA')   AS atendidas,
+               COUNT(a.id_cita) FILTER (WHERE a.estado = 'PROGRAMADA') AS programadas,
+               COUNT(a.id_cita) FILTER (WHERE a.estado = 'CANCELADA')  AS canceladas,
+               COUNT(a.id_cita) FILTER (WHERE a.estado = 'NO_ASISTIO') AS inasistencias,
+               COALESCE(SUM(a.valor_pagado), 0)                  AS facturado
+        FROM generate_series(CURRENT_DATE - %s, CURRENT_DATE + %s, INTERVAL '1 day') AS d
+        LEFT JOIN vw_agenda_detallada a ON a.fecha_hora::date = d::date
+        GROUP BY d ORDER BY d
+        """,
+        (atras, adelante),
+    )
+
+
+@reportes.get("/ocupacion", summary="Ocupación por especialidad y por método de pago")
+def ocupacion():
+    return {
+        "por_especialidad": consultar(
+            """SELECT especialidad, COUNT(*) AS citas,
+                      COALESCE(SUM(valor_pagado), 0) AS facturado
+               FROM vw_agenda_detallada GROUP BY especialidad ORDER BY facturado DESC"""
+        ),
+        "por_metodo": consultar(
+            """SELECT metodo_pago AS metodo, COUNT(*) AS pagos, SUM(valor_pagado) AS total
+               FROM vw_agenda_detallada WHERE metodo_pago IS NOT NULL
+               GROUP BY metodo_pago ORDER BY total DESC"""
+        ),
+    }
+
+
+buscar = APIRouter(prefix="/buscar", tags=["Búsqueda"])
+
+
+@buscar.get("", summary="Búsqueda global (pacientes, médicos y citas)")
+def buscar_global(q: str = Query(..., min_length=2, max_length=60)):
+    # búsqueda sin tildes ni mayúsculas ("gomez" encuentra "Gómez")
+    sin = lambda col: f"translate(lower({col}), 'áéíóúüñ', 'aeiouun')"
+    like = "%" + q.lower().translate(str.maketrans("áéíóúüñ", "aeiouun")) + "%"
+    return {
+        "pacientes": consultar(
+            """SELECT id_paciente, nombres || ' ' || apellidos AS nombre, tipo_documento || ' ' || documento AS doc
+               FROM paciente WHERE """ + sin("nombres || ' ' || apellidos || ' ' || documento") + """ LIKE %s
+               ORDER BY apellidos LIMIT 6""", (like,)),
+        "medicos": consultar(
+            """SELECT m.id_medico, m.nombres || ' ' || m.apellidos AS nombre, e.nombre AS especialidad
+               FROM medico m JOIN especialidad e USING (id_especialidad)
+               WHERE """ + sin("m.nombres || ' ' || m.apellidos || ' ' || e.nombre") + """ LIKE %s
+               ORDER BY m.apellidos LIMIT 6""", (like,)),
+        "citas": consultar(
+            """SELECT id_cita, fecha_hora, paciente, medico, estado FROM vw_agenda_detallada
+               WHERE """ + sin("paciente || ' ' || medico || ' ' || COALESCE(motivo, '')") + """ LIKE %s
+               ORDER BY fecha_hora DESC LIMIT 6""", (like,)),
+    }
+
+
+todos = [especialidades, medicos, pacientes, medicamentos, horarios, citas, reportes, buscar]

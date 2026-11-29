@@ -24,7 +24,8 @@ SELECT
     e.nombre                                              AS especialidad,
     e.valor_consulta,
     pg.valor                                              AS valor_pagado,
-    pg.metodo                                             AS metodo_pago
+    pg.metodo                                             AS metodo_pago,
+    pg.valor_medicamentos                                 AS valor_medicamentos
 FROM cita c
 JOIN paciente     p  ON p.id_paciente     = c.id_paciente
 JOIN medico       m  ON m.id_medico       = c.id_medico

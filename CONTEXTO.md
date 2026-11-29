@@ -1,6 +1,6 @@
 # Contexto del proyecto SIGEC (léame primero)
 
-**Curso:** Bases de Datos 2424, Universidad del Norte. Equipos de 6 integrantes.
+**Curso:** Bases de Datos 2424, Universidad del Norte. Equipo de 5 integrantes.
 **Entrega del repositorio y sustentación:** 01/12/2026 (15 a 20 min + 5 min de preguntas; hablan todos).
 
 ## Qué pide el enunciado y dónde está cada cosa
@@ -11,10 +11,10 @@
 | Contenedores | APP + BD con docker-compose | `sigec_api` + `sigec_db`, red interna y volumen | `docker-compose.yml` |
 | API REST con CRUD | 1 API | FastAPI con CRUD y endpoints que usan la lógica de la BD | `app/src/` |
 | Funciones | 2 | 3 | `sql/02_functions.sql` |
-| Procedimientos con transacciones | 2 | 3 | `sql/03_procedures.sql` |
+| Procedimientos con transacciones | 2 | 4 | `sql/03_procedures.sql` |
 | Vistas (una con varias tablas) | 2 | 3 | `sql/04_views.sql` |
 | Triggers justificados | 2 | 3 | `sql/05_triggers.sql` |
-| Datos de prueba | seed | 20 pacientes, 8 médicos, 25 citas | `sql/06_seed.sql` |
+| Datos de prueba | seed | 20 pacientes, 8 médicos, 29 citas | `sql/06_seed.sql` |
 | README | sí | sí | `README.md` |
 | Documento (máx. 5 páginas) | sí | Word con diagramas | `docs/Documento_Tecnico_SIGEC.docx` |
 | Demo en vivo | sí | interfaz web + guion | `http://localhost:8000`, `docs/guion_demo.md` |
@@ -41,19 +41,19 @@ Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de
 
 1. **Subir a GitHub:** crear un repositorio vacío y ejecutar
    `git remote add origin https://github.com/USUARIO/sigec.git` y luego `git push -u origin main`.
-2. **Escribir los nombres de los 6 integrantes** en `README.md` y en el documento Word
+2. **Revisar los nombres del equipo** (Andrés Parejo, Valeria Flórez, Sara Ibañez, Víctor Mendoza y Santiago Molina) en `README.md` y en el documento Word
    (o en `docs/documento_tecnico.md`, y después regenerar el .docx con `python docs/md_a_docx.py docs/documento_tecnico.md docs/Documento_Tecnico_SIGEC.docx`).
 3. **Agregar las lecciones aprendidas propias** en la sección 7 del documento.
 4. **Ensayar la demo** con `docs/guion_demo.md`. Repartición sugerida para la sustentación:
 
 | Integrante | Parte | Tiempo |
 |---|---|---|
-| 1 | Problema y alcance | 2 min |
-| 2 | Modelo de datos (diagrama ER, 3FN) | 3 min |
-| 3 | Arquitectura y contenedores | 3 min |
-| 4 | Funciones y procedimientos | 2 min |
-| 5 | Vistas y triggers | 2 min |
-| 6 | Demo en vivo + conclusiones | 4 + 2 min |
+| Andrés Parejo | Problema y alcance | 2 min |
+| Valeria Flórez | Modelo de datos (diagrama ER, 3FN) | 3 min |
+| Sara Ibañez | Arquitectura y contenedores | 3 min |
+| Víctor Mendoza | Funciones y procedimientos | 2 min |
+| Santiago Molina | Vistas y triggers | 2 min |
+| Todo el equipo (conduce Valeria) | Demo en vivo + conclusiones y lecciones | 4 + 2 min |
 
 ## Tips para la demo
 
@@ -61,5 +61,7 @@ Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de
 - **Mostrar una regla de negocio:** intente agendar dos veces el mismo turno; la base de datos lo rechaza.
 - **Mostrar el rollback:** atienda una cita recetando 500 unidades de *Betametasona*. Sale el
   error "Stock insuficiente" y la cita sigue *Programada*, sin consulta ni pago.
-- **Mostrar la auditoría:** en "Ver" de cualquier cita aparece el historial que registra el trigger.
+- **Mostrar la auditoría:** en "Ver" de cualquier cita aparece el historial que registra el trigger, con el operador que hizo el cambio.
+- **Atender:** solo se atienden citas de hoy o anteriores (hay 4 de hoy en el seed). La inasistencia solo se puede marcar cuando la hora ya pasó.
+- **Laboratorio BD** (menú lateral): ejecuta en vivo doble reserva, rollback, atender cita futura, cita en el pasado y funciones.
 - **Mostrar los contenedores:** `docker compose ps`.
