@@ -56,6 +56,7 @@ function objetosBD(metodo, ruta) {
   else if (r === "/reportes/inventario") o.push(["vw", "vw_inventario_medicamentos"]);
   else if (r.startsWith("/reportes/serie") || r.startsWith("/reportes/ocup") || r.startsWith("/reportes/mapa")) o.push(["vw", "vw_agenda_detallada"]);
   else if (r.startsWith("/buscar")) o.push(["vw", "vw_agenda_detallada"], ["tbl", "paciente"], ["tbl", "medico"]);
+  else if (r.startsWith("/bd")) o.push(["tbl", r === "/bd/esquema" ? "pg_catalog" : "consola SQL (READ ONLY)"]);
   else if (r.startsWith("/health")) return "";
   else { const t = r.split("/")[1]; if (t) o.push(["tbl", ({ pacientes: "paciente", medicos: "medico", medicamentos: "medicamento", especialidades: "especialidad", horarios: "horario_medico" })[t] || t]); }
   return o.map(([t, n]) => OBJ(t, n)).join("");
@@ -201,7 +202,7 @@ function pintarOperador() {
 }
 let BD_OK = null;
 document.addEventListener("click", (ev) => { if (!ev.target.closest(".usuario")) $(".usuario")?.classList.remove("abierto"); });
-async function salir() { try { await fetch("/auth/logout", { method: "POST" }); } catch { /* */ } location.href = "/"; }
+async function salir() { try { await fetch("/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store" }); } catch { /* */ } location.replace("/login"); }
 const finDeHoy = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
 const puedeAtender = (c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) <= finDeHoy();
 
@@ -842,7 +843,7 @@ async function correrLab(id, btn) {
 // =====================================================================
 const COMANDOS = [
   ["Ir al Panel", "#inicio", "nav"], ["Ir a la Agenda", "#citas", "nav"], ["Ir a Pacientes", "#pacientes", "nav"], ["Ir a Médicos", "#medicos", "nav"],
-  ["Ir a Farmacia", "#inventario", "nav"], ["Ir a Reportes", "#reportes", "nav"], ["Ir a Especialidades", "#especialidades", "nav"], ["Ir al Laboratorio BD", "#laboratorio", "nav"],
+  ["Ir a Farmacia", "#inventario", "nav"], ["Ir a Reportes", "#reportes", "nav"], ["Ir a Especialidades", "#especialidades", "nav"], ["Ir al Laboratorio BD", "#laboratorio", "nav"], ["Base de datos: esquema, ER y consola SQL", "#basedatos", "nav"],
   ["Agendar nueva cita", () => nuevaCita(), "acc"], ["Registrar nuevo paciente", () => acciones["nuevo-paciente"](), "acc"],
   ["Cambiar tema claro / oscuro", () => alternarTema(), "acc"], ["Ver actividad de la BD", () => $("#dock").classList.toggle("abierto"), "acc"],
 ];
@@ -916,6 +917,108 @@ document.addEventListener("click", (e) => {
   e.preventDefault(); const fn = acciones[el.dataset.a]; if (fn) fn(el.dataset, el);
 });
 
+// =====================================================================
+// BASE DE DATOS: esquema, diagrama ER, objetos programados y consola SQL (solo lectura)
+// =====================================================================
+const BDX = { tab: "esquema", esq: null, sql: "SELECT * FROM vw_resumen_medico;", res: null, err: null, corriendo: false, foco: null };
+const EJEMPLOS = [
+  ["Citas por estado", "SELECT estado, COUNT(*) AS total\nFROM cita\nGROUP BY estado\nORDER BY total DESC;"],
+  ["Facturación por especialidad", "SELECT e.nombre AS especialidad, COUNT(p.id_pago) AS pagos, SUM(p.valor) AS total\nFROM pago p\nJOIN cita c USING (id_cita)\nJOIN medico m USING (id_medico)\nJOIN especialidad e USING (id_especialidad)\nGROUP BY e.nombre\nORDER BY total DESC;"],
+  ["Pacientes con más citas", "SELECT p.nombres || ' ' || p.apellidos AS paciente, COUNT(*) AS citas\nFROM cita c\nJOIN paciente p USING (id_paciente)\nGROUP BY 1\nORDER BY citas DESC\nLIMIT 10;"],
+  ["Medicamentos con stock bajo", "SELECT nombre, stock, stock_minimo\nFROM medicamento\nWHERE stock <= stock_minimo\nORDER BY stock;"],
+  ["Resumen por médico (vista)", "SELECT * FROM vw_resumen_medico;"],
+  ["Agenda detallada (vista)", "SELECT * FROM vw_agenda_detallada\nORDER BY fecha_hora DESC\nLIMIT 50;"],
+  ["Última auditoría (trigger)", "SELECT * FROM auditoria_cita\nORDER BY fecha_evento DESC\nLIMIT 20;"],
+  ["Plan de ejecución (EXPLAIN)", "EXPLAIN\nSELECT * FROM cita WHERE id_medico = 1 AND estado = 'PROGRAMADA';"],
+  ["Funciones y procedimientos", "SELECT proname AS nombre, pg_get_function_arguments(oid) AS argumentos\nFROM pg_proc\nWHERE pronamespace = 'public'::regnamespace\nORDER BY proname;"],
+  ["Tamaño de las tablas", "SELECT relname AS tabla, pg_size_pretty(pg_total_relation_size(oid)) AS tamano\nFROM pg_class\nWHERE relnamespace = 'public'::regnamespace AND relkind = 'r'\nORDER BY pg_total_relation_size(oid) DESC;"],
+];
+const bytesH = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+
+vistas.basedatos = async (el) => {
+  const esq = BDX.esq = await api("/bd/esquema");
+  const nFk = esq.tablas.reduce((n, t) => n + t.columnas.filter((c) => c.fk).length, 0);
+  el.innerHTML = cabecera("Base de datos", `${esc(esq.base)} · ${esc(esq.version.replace(/\s*\(.*$/, "").replace(/ on .*/, ""))} · ${esc(esq.tamano)}`, `<button class="btn btn-sec" id="bdActualizar"><span class="i">${ICONO.bd}</span> Actualizar</button>`) + `
+    <div class="mini-stats"><div><span>Tablas</span><b>${esq.tablas.length}</b><small>${nFk} llaves foráneas</small></div><div><span>Vistas</span><b>${esq.vistas.length}</b></div>
+      <div><span>Funciones y procedimientos</span><b>${esq.rutinas.length}</b></div><div><span>Triggers</span><b>${esq.triggers.length}</b></div></div>
+    <div class="tabs bd-tabs" id="bdTabs">${[["esquema", "Esquema"], ["er", "Diagrama ER"], ["objetos", "Vistas, funciones y triggers"], ["consola", "Consola SQL"]].map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("")}</div>
+    <div id="bdCuerpo"></div>`;
+  $("#bdTabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (b) bdTab(b.dataset.t); };
+  $("#bdActualizar").onclick = recargar;
+  bdTab(BDX.tab);
+};
+
+function bdTab(t) {
+  BDX.tab = t;
+  $$("#bdTabs button").forEach((b) => b.classList.toggle("activo", b.dataset.t === t));
+  ({ esquema: bdEsquema, er: bdER, objetos: bdObjetos, consola: bdConsola })[t]($("#bdCuerpo"));
+}
+
+function bdEsquema(el) {
+  const marcas = (c) => (c.pk ? '<span class="bd-k pk">PK</span>' : "") + (c.fk ? '<span class="bd-k fk">FK</span>' : "") + (c.uk ? '<span class="bd-k uk">UK</span>' : "") + (c.obligatorio && !c.pk ? '<span class="bd-k nn">NOT NULL</span>' : "");
+  el.innerHTML = `<div class="bd-grid">${BDX.esq.tablas.map((t) => `<div class="card bd-tabla" id="t-${esc(t.nombre)}">
+    <h3><span class="i">${ICONO.bd}</span>${esc(t.nombre)} <span class="chip tbl">${t.filas} filas</span></h3><div class="sub">${bytesH(t.bytes)} en disco · ${t.columnas.length} columnas</div>
+    <table class="bd-cols"><tbody>${t.columnas.map((c) => `<tr><td>${esc(c.nombre)}</td><td>${marcas(c)}<span class="tp">${esc(c.tipo)}</span>
+      ${c.fk ? `<div class="df">→ ${esc(c.fk.tabla)}.${esc(c.fk.columna)} · al borrar: ${esc(c.fk.al_borrar)}</div>` : ""}${c.defecto ? `<div class="df">por defecto: ${esc(c.defecto)}</div>` : ""}</td></tr>`).join("")}</tbody></table>
+    <details class="bd-det"><summary>Restricciones (${t.restricciones.length})</summary><ul>${t.restricciones.map((r) => `<li><b>${esc(r.tipo)}</b> <code>${esc(r.nombre)}</code><br><code>${esc(r.def)}</code></li>`).join("")}</ul></details>
+    <details class="bd-det"><summary>Índices (${t.indices.length})</summary><ul>${t.indices.map((i) => `<li><code>${esc(i.def)}</code></li>`).join("") || "<li>Ninguno</li>"}</ul></details>
+    <div style="margin-top:12px">${t.nombre === "usuario" ? '<span class="sub">Contiene credenciales: no se puede consultar desde la consola.</span>' : `<button class="btn btn-chico btn-sec" data-bd-ver="${esc(t.nombre)}">${ICONO.play} Ver datos</button>`}</div></div>`).join("")}</div>`;
+  $$("[data-bd-ver]", el).forEach((b) => (b.onclick = () => { BDX.sql = `SELECT * FROM ${b.dataset.bdVer} LIMIT 50;`; bdTab("consola"); ejecutarSQL(); }));
+  if (BDX.foco) { const t = $("#t-" + BDX.foco); BDX.foco = null; t?.scrollIntoView({ behavior: "smooth", block: "start" }); t?.animate([{ outline: "3px solid var(--pri)" }, { outline: "3px solid transparent" }], { duration: 1600 }); }
+}
+
+function bdER(el) {
+  el.innerHTML = `<div class="card er-panel"><div id="erApp"></div></div>`;
+  window.ER.dibujar($("#erApp"), BDX.esq, { alClick: (n) => { BDX.foco = n; bdTab("esquema"); } });
+}
+
+function bdObjetos(el) {
+  const e = BDX.esq, det = (chip, nombre, sub, def) => `<details class="bd-obj"><summary>${chip}<b>${esc(nombre)}</b><small>${sub}</small></summary><pre class="bd-sql">${esc(def)}</pre></details>`;
+  el.innerHTML = `<div class="card"><div class="bd-sec" style="margin-top:0">Vistas (${e.vistas.length})</div>${e.vistas.map((v) => det(OBJ("vw", "VIEW"), v.nombre, "", `CREATE VIEW ${v.nombre} AS\n${v.def.trim()}`)).join("")}
+    <div class="bd-sec">Procedimientos y funciones (${e.rutinas.length})</div>${e.rutinas.map((r) => det(OBJ(r.tipo === "procedimiento" ? "sp" : "fn", r.tipo === "procedimiento" ? "PROCEDURE" : "FUNCTION"), r.nombre, esc(r.retorna ? "→ " + r.retorna : ""), r.def.trim())).join("")}
+    <div class="bd-sec">Triggers (${e.triggers.length})</div>${e.triggers.map((t) => det(OBJ("trg", "TRIGGER"), t.nombre, `en ${esc(t.tabla)} · ejecuta ${esc(t.rutina)}`, t.def)).join("")}</div>`;
+}
+
+function bdConsola(el) {
+  el.innerHTML = `<div class="sql-wrap card">
+    <div class="nota" style="margin:0">Consola de <b>solo lectura</b>: acepta una sentencia <code>SELECT</code>, <code>WITH</code>, <code>EXPLAIN</code> o <code>SHOW</code>. Corre en una transacción <code>READ ONLY</code> con tope de 8 s y 500 filas; nada se modifica. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> ejecuta.</div>
+    <div class="sql-barra"><select id="sqlEj" aria-label="Consultas de ejemplo"><option value="">Consultas de ejemplo…</option>${EJEMPLOS.map(([t], i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select>
+      <button class="btn" id="sqlRun">${ICONO.play} Ejecutar</button><button class="btn btn-sec" id="sqlCsv">Exportar CSV</button></div>
+    <textarea id="sqlEd" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Consulta SQL"></textarea>
+    <div class="sql-estado" id="sqlEstado"></div><div id="sqlSalida"></div></div>`;
+  const ed = $("#sqlEd"); ed.value = BDX.sql;
+  ed.oninput = () => (BDX.sql = ed.value);
+  ed.onkeydown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); ejecutarSQL(); }
+    else if (e.key === "Tab") { e.preventDefault(); ed.setRangeText("  ", ed.selectionStart, ed.selectionEnd, "end"); BDX.sql = ed.value; }
+  };
+  $("#sqlEj").onchange = (e) => { if (e.target.value === "") return; ed.value = BDX.sql = EJEMPLOS[+e.target.value][1]; e.target.value = ""; ejecutarSQL(); };
+  $("#sqlRun").onclick = ejecutarSQL;
+  $("#sqlCsv").onclick = () => { const r = BDX.res; if (!r) return toast("Ejecute una consulta primero", "info"); descargarCSV("consulta", r.filas.map((f) => Object.fromEntries(r.columnas.map((c, i) => [c, f[i]])))); };
+  pintarSQL();
+}
+
+async function ejecutarSQL() {
+  if (BDX.corriendo) return;
+  BDX.corriendo = true; BDX.err = null; $("#sqlRun")?.setAttribute("disabled", "");
+  const est = $("#sqlEstado"); if (est) est.textContent = "Ejecutando…";
+  try { BDX.res = await api("/bd/consulta", { method: "POST", body: { sql: BDX.sql } }); }
+  catch (e) { BDX.err = e.message; BDX.res = null; }
+  BDX.corriendo = false; $("#sqlRun")?.removeAttribute("disabled");
+  pintarSQL();
+}
+
+function pintarSQL() {
+  const est = $("#sqlEstado"), sal = $("#sqlSalida"); if (!est || !sal) return;
+  if (BDX.err) { est.textContent = ""; sal.innerHTML = `<div class="sql-err">${esc(BDX.err)}</div>`; return; }
+  const r = BDX.res;
+  if (!r) { est.textContent = "Escriba una consulta o elija un ejemplo."; sal.innerHTML = ""; return; }
+  est.innerHTML = `<span><b>${r.total}</b> ${r.total === 1 ? "fila" : "filas"}</span><span>${r.ms} ms</span>${r.cortado ? '<span class="chip trg">Resultado recortado a 500 filas</span>' : ""}`;
+  const txt = (v) => (typeof v === "object" ? JSON.stringify(v) : v);
+  const celda = (v) => v === null ? '<td class="nulo">NULL</td>' : typeof v === "number" ? `<td class="num">${v}</td>` : `<td title="${esc(txt(v))}">${esc(txt(v))}</td>`;
+  sal.innerHTML = r.columnas.length ? `<div class="sql-res"><table><thead><tr><th>#</th>${r.columnas.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${r.filas.map((f, i) => `<tr><td>${i + 1}</td>${f.map(celda).join("")}</tr>`).join("")}</tbody></table></div>` : "";
+}
+
 // ------------------------------------------------------------- tema, reloj, atajos
 function alternarTema() {
   const n = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
@@ -948,7 +1051,7 @@ const NAV_ROLES = {
   inicio: ["ADMIN", "RECEPCION", "MEDICO", "FARMACIA", "PACIENTE"],
   citas: ["ADMIN", "RECEPCION", "MEDICO"], pacientes: ["ADMIN", "RECEPCION", "MEDICO"], medicos: ["ADMIN", "RECEPCION", "MEDICO"],
   inventario: ["ADMIN", "FARMACIA"], reportes: ["ADMIN"], especialidades: ["ADMIN", "RECEPCION", "MEDICO"], laboratorio: ["ADMIN"],
-  usuarios: ["ADMIN"], "mis-citas": ["PACIENTE"], "mi-historia": ["PACIENTE"],
+  usuarios: ["ADMIN"], basedatos: ["ADMIN"], "mis-citas": ["PACIENTE"], "mi-historia": ["PACIENTE"],
 };
 const ETQ_INICIO = { ADMIN: "Panel", RECEPCION: "Panel", MEDICO: "Mi día", FARMACIA: "Despacho", PACIENTE: "Mi portal" };
 // botones que solo ve el rol que puede usarlos
@@ -1077,7 +1180,7 @@ vistas.usuarios = async (el) => {
   const ACC = { LOGIN: "Inicio de sesión", LOGIN_FALLIDO: "Intento fallido", LOGIN_BLOQUEADO: "Cuenta bloqueada", ACCESO_DENEGADO: "Acceso denegado", LECTURA_HISTORIA: "Lectura de historia", CAMBIO_ROL: "Cambio de rol", CAMBIO_ESTADO: "Cambio de estado", USUARIO_CREADO: "Usuario creado", REGISTRO: "Registro" };
   const tono = { ACCESO_DENEGADO: "err", LOGIN_FALLIDO: "warn", LOGIN_BLOQUEADO: "err", LECTURA_HISTORIA: "acc", CAMBIO_ROL: "pri", CAMBIO_ESTADO: "pri" };
   el.innerHTML = cabecera("Usuarios y roles", "Quién tiene acceso, con qué permisos y qué hizo con la información", `<button class="btn" data-a="nuevo-usuario">${ICONO.mas} Nuevo usuario</button>`) + `
-    <div class="bento-kpi">${kpi(ICONO.user, "var(--pri)", us.filter((u) => u.activo).length, "Usuarios activos", `${us.length} cuentas en total`)}<div class="card"><div class="kpi-lab" style="margin-bottom:8px">Activos por rol</div><div style="display:flex;flex-wrap:wrap;gap:8px">${porRol.map((x) => `${chipRol(x.r)} <b>${x.n}</b>`).join(" &nbsp; ")}</div></div></div>
+    <div class="grid g-eq">${kpi(ICONO.user, "var(--pri)", us.filter((u) => u.activo).length, "Usuarios activos", `${us.length} cuentas en total`)}<div class="card"><div class="kpi-lab" style="margin-bottom:8px">Activos por rol</div><div style="display:flex;flex-wrap:wrap;gap:8px">${porRol.map((x) => `${chipRol(x.r)} <b>${x.n}</b>`).join(" &nbsp; ")}</div></div></div>
     <div class="card"><div class="card-cab"><h2>Usuarios</h2></div><div class="tabla-wrap"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Vinculado a</th><th>Último ingreso</th><th>Estado</th></tr></thead><tbody>${us.map((u) => `<tr>
       <td><b>${esc(u.nombre)}</b><div class="sub">${esc(u.usuario)} · ${esc(u.email)}${u.es_demo ? " · demo" : ""}</div></td>
       <td><select data-rol="${u.id_usuario}" aria-label="Rol de ${esc(u.usuario)}">${Object.entries(mat.roles).map(([k, v]) => `<option value="${k}" ${k === u.rol ? "selected" : ""}>${v}</option>`).join("")}</select></td>

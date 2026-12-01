@@ -27,10 +27,14 @@ log = logging.getLogger("uvicorn")
 COOKIE = "trazamed_sesion"
 SECRET = (os.getenv("SECRET_KEY") or "").encode()
 if not SECRET:
-    SECRET = secrets.token_bytes(32)
-    log.warning("SECRET_KEY no definida: las sesiones se invalidan al reiniciar. Defínala en producción.")
+    # Sin SECRET_KEY se deriva una clave estable de las credenciales de la BD (secretas y distintas en cada
+    # despliegue): las sesiones sobreviven a los reinicios y nadie puede firmarlas sin conocer esa conexión.
+    _base = os.getenv("DATABASE_URL") or os.getenv("DB_PASSWORD") or ""
+    SECRET = hashlib.sha256(b"trazamed-sesion|" + _base.encode()).digest() if _base else secrets.token_bytes(32)
+    log.warning("SECRET_KEY no definida: se usa una clave derivada de la conexión a la BD. Defina SECRET_KEY en producción.")
 
-ITER = 200_000
+REGISTRO_ABIERTO = (os.getenv("REGISTRO_ABIERTO", "true").strip().lower() not in ("0", "false", "no"))
+ITER = 600_000  # OWASP 2023 para PBKDF2-HMAC-SHA256; los hashes antiguos (200k) se actualizan al iniciar sesión
 DEMO_USUARIO, DEMO_CLAVE = "demo", "Demo2026!"
 SESION_CORTA, SESION_LARGA = 8 * 3600, 30 * 24 * 3600
 
@@ -88,20 +92,58 @@ def _abrir_sesion(request: Request, response: Response, u: dict, recordar: bool)
 
 
 # ------------------------------------------------------------------ límite de intentos
-_intentos: dict[str, list[float]] = {}
+# Los contadores viven en PostgreSQL (tabla UNLOGGED) y no en memoria: en la nube pueden correr varias
+# instancias de la API y cada una tendría su propio contador, multiplicando el límite real.
+_intentos: dict[str, list[float]] = {}  # respaldo en memoria si la BD no responde
+
+DDL_LIMITE = """
+CREATE UNLOGGED TABLE IF NOT EXISTS limite_intentos (
+    clave    TEXT        NOT NULL,
+    momento  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_limite_intentos ON limite_intentos (clave, momento)"""
 
 
 def _limitar(clave: str, maximo: int, ventana: int) -> None:
-    ahora = time.time()
-    lista = [t for t in _intentos.get(clave, []) if ahora - t < ventana]
-    if len(lista) >= maximo:
-        raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
-    lista.append(ahora)
-    _intentos[clave] = lista
+    try:
+        fila = consultar_uno(
+            "SELECT count(*) AS n FROM limite_intentos WHERE clave = %s AND momento > now() - make_interval(secs => %s)",
+            (clave, ventana),
+        )
+        if fila["n"] >= maximo:
+            raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
+        ejecutar("INSERT INTO limite_intentos (clave) VALUES (%s)", (clave,))
+        if secrets.randbelow(50) == 0:  # limpieza ocasional
+            ejecutar("DELETE FROM limite_intentos WHERE momento < now() - interval '1 hour'")
+    except HTTPException:
+        raise
+    except Exception:  # BD caída o tabla ausente: no dejar la app sin límite
+        ahora = time.time()
+        if len(_intentos) > 5000:
+            for k in [k for k, v in _intentos.items() if not v or ahora - v[-1] > 3600]:
+                _intentos.pop(k, None)
+        lista = [t for t in _intentos.get(clave, []) if ahora - t < ventana]
+        if len(lista) >= maximo:
+            raise HTTPException(429, "Demasiados intentos. Espere unos minutos e intente de nuevo.")
+        lista.append(ahora)
+        _intentos[clave] = lista
+
+
+def _olvidar(clave: str) -> None:
+    _intentos.pop(clave, None)
+    try:
+        ejecutar("DELETE FROM limite_intentos WHERE clave = %s", (clave,))
+    except Exception:
+        pass
 
 
 def _ip(request: Request) -> str:
-    return request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0].strip()
+    # El proxy de la nube AÑADE la IP real al final de X-Forwarded-For; lo que viene antes lo escribe el cliente
+    # y se puede falsificar (usarlo permitía saltarse el límite de intentos).
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        return xff.split(",")[-1].strip()
+    return request.client.host if request.client else "?"
 
 
 # ------------------------------------------------------------------ modelos
@@ -170,6 +212,8 @@ DEMOS = [
 def asegurar_usuarios() -> None:
     """Crea/actualiza las tablas de acceso (también en bases ya existentes) y las cuentas de demostración."""
     ejecutar(DDL_USUARIO)
+    for sentencia in DDL_LIMITE.split(";\n"):
+        ejecutar(sentencia)
     for sentencia in DDL_ROLES.split(";\n"):
         if sentencia.strip():
             ejecutar(sentencia)
@@ -220,6 +264,8 @@ def registrar_acceso(usuario: Optional[str], rol: Optional[str], accion: str, de
 # ------------------------------------------------------------------ endpoints
 @router.post("/registro", status_code=201, summary="Crear cuenta de paciente")
 def registro(datos: Registro, request: Request, response: Response):
+    if not REGISTRO_ABIERTO:
+        raise HTTPException(403, "El registro de cuentas nuevas está deshabilitado. Solicite acceso al administrador.")
     _limitar("reg:" + _ip(request), 10, 3600)
     if consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (datos.usuario,)):
         raise HTTPException(409, "Ese nombre de usuario ya está en uso")
@@ -252,6 +298,8 @@ def registro(datos: Registro, request: Request, response: Response):
 def login(datos: Ingreso, request: Request, response: Response):
     nombre = datos.usuario.strip().lower()
     _limitar(f"login:{_ip(request)}:{nombre}", 6, 300)
+    if nombre != DEMO_USUARIO:  # la clave de la demo es pública: no hay nada que forzar y así nadie puede bloquearla
+        _limitar(f"login-usuario:{nombre}", 30, 900)  # tope global por cuenta (ataques distribuidos)
     u = consultar_uno("SELECT * FROM usuario WHERE usuario = %s OR lower(email) = %s", (nombre, nombre))
     ok = verificar(datos.clave, u["clave_hash"] if u else HASH_FALSO)
     if not (u and ok):
@@ -261,14 +309,20 @@ def login(datos: Ingreso, request: Request, response: Response):
         registrar_acceso(u["nombre"], u["rol"], "LOGIN_BLOQUEADO", "Cuenta desactivada", _ip(request))
         raise HTTPException(403, "Su cuenta está desactivada. Comuníquese con el administrador.")
     ejecutar("UPDATE usuario SET ultimo_ingreso = now() WHERE id_usuario = %s", (u["id_usuario"],))
-    _intentos.pop(f"login:{_ip(request)}:{nombre}", None)
+    if f"${ITER}$" not in u["clave_hash"]:  # hash con menos iteraciones: se actualiza con la clave que acaba de validarse
+        ejecutar("UPDATE usuario SET clave_hash = %s WHERE id_usuario = %s", (hashear(datos.clave), u["id_usuario"]))
+    _olvidar(f"login:{_ip(request)}:{nombre}")
     registrar_acceso(u["nombre"], u["rol"], "LOGIN", "Inicio de sesión", _ip(request))
     return _abrir_sesion(request, response, u, datos.recordar)
 
 
 @router.post("/logout", summary="Cerrar sesión")
-def logout(response: Response):
-    response.delete_cookie(COOKIE, path="/")
+def logout(request: Request, response: Response):
+    # Mismos atributos con que se creó el cookie: los navegadores móviles ignoran
+    # el borrado de un cookie Secure si el Set-Cookie de borrado no es también Secure.
+    seguro = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    response.delete_cookie(COOKIE, path="/", secure=seguro, httponly=True, samesite="lax")
+    response.headers["Cache-Control"] = "no-store"
     return {"ok": True}
 
 

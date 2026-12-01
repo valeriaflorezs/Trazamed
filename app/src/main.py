@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, permisos, roles_api
+from . import auth, basedatos, permisos, roles_api
 from .db import consultar_uno, inicializar_esquema, pool, usuario_ctx
 from .routers import todos
 
@@ -27,6 +27,7 @@ async def lifespan(app: FastAPI):
     log = logging.getLogger("uvicorn")
     log.info("Trazamed BD: %s", inicializar_esquema())
     auth.asegurar_usuarios()
+    basedatos.asegurar_rol_lectura()
     log.info("Trazamed acceso: tabla usuario lista (usuario demo: %s)", auth.DEMO_USUARIO)
     yield
     pool.close()
@@ -45,12 +46,44 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(basedatos.router)
 for router in [*todos, roles_api.usuarios, roles_api.farmacia, roles_api.portal]:
     app.include_router(router)
 
 # --------------------------------------------------------------- control de acceso
 PUBLICAS_EXACTAS = {"/", "/login", "/health", "/favicon.ico"}
 PUBLICAS_PREFIJO = ("/static/", "/auth/")
+
+
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+SIN_CSP = ("/docs", "/redoc", "/openapi.json")  # Swagger carga sus archivos desde un CDN
+METODOS_ESCRITURA = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def cabeceras_seguridad(request: Request, call_next):
+    ruta = request.url.path
+    # Defensa CSRF adicional a SameSite: una petición que escribe y trae Origin debe venir de este mismo sitio.
+    if request.method in METODOS_ESCRITURA:
+        origen = request.headers.get("origin")
+        if origen and origen.split("://", 1)[-1] != request.headers.get("host", ""):
+            return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+    resp = await call_next(request)
+    h = resp.headers
+    h["X-Content-Type-Options"] = "nosniff"
+    h["X-Frame-Options"] = "DENY"
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    h["Cross-Origin-Opener-Policy"] = "same-origin"
+    if request.headers.get("x-forwarded-proto", request.url.scheme) == "https":
+        h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if not ruta.startswith(SIN_CSP):
+        h["Content-Security-Policy"] = CSP
+    # Datos de pacientes: ni el navegador ni intermediarios deben guardarlos en caché.
+    if not ruta.startswith("/static/") and ruta not in ("/", "/login"):
+        h["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.middleware("http")
@@ -106,9 +139,13 @@ ERRORES_SQL = {
 async def manejar_error_bd(request: Request, exc: psycopg.Error):
     codigo = exc.sqlstate or ""
     status, tipo = ERRORES_SQL.get(codigo, (500, "error_base_de_datos"))
-    detalle = exc.diag.message_primary or str(exc)
-    if exc.diag.message_detail:
-        detalle += f" ({exc.diag.message_detail})"
+    if codigo in ERRORES_SQL:
+        detalle = exc.diag.message_primary or str(exc)
+        if exc.diag.message_detail:
+            detalle += f" ({exc.diag.message_detail})"
+    else:  # error inesperado: se registra completo en el servidor, pero al cliente no se le revela el esquema
+        logging.getLogger("uvicorn").error("Error de BD %s: %s", codigo, exc)
+        detalle = "Error interno de la base de datos"
     return JSONResponse(status_code=status, content={"error": tipo, "detalle": detalle, "sqlstate": codigo})
 
 

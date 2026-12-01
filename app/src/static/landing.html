@@ -2,16 +2,18 @@
 <html lang="es" data-tema="claro">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Trazamed · Sistema de gestión y trazabilidad clínica</title>
   <meta name="description" content="Trazamed: citas, atención, farmacia y auditoría para clínicas. Cada regla del negocio se ejecuta en PostgreSQL.">
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=25">
-  <link rel="stylesheet" href="/static/site.css?v=25">
-  <link rel="stylesheet" href="/static/estilo.css?v=25">
-  <link rel="stylesheet" href="/static/bento.css?v=25">
-  <link rel="stylesheet" href="/static/vidrio.css?v=25">
+  <link rel="stylesheet" href="/static/styles.css?v=29">
+  <link rel="stylesheet" href="/static/site.css?v=29">
+  <link rel="stylesheet" href="/static/estilo.css?v=29">
+  <link rel="stylesheet" href="/static/bento.css?v=29">
+  <link rel="stylesheet" href="/static/vidrio.css?v=29">
+  <link rel="stylesheet" href="/static/bd.css?v=29">
+  <link rel="stylesheet" href="/static/movil.css?v=29">
 </head>
 <body class="site">
 
@@ -20,10 +22,11 @@
     <nav class="top-izq" aria-label="Secciones">
       <a class="enlace" href="#trazabilidad">Trazabilidad</a>
       <a class="enlace" href="#especialidades">Especialidades</a>
+      <a class="enlace" href="#modelo">Modelo de datos</a>
       <a class="enlace" href="#movil">Agenda</a>
       <a class="enlace" href="#equipo">Equipo</a>
     </nav>
-    <a class="marca-web centro" href="/" aria-label="Trazamed inicio"><svg class="wm wm-top" viewBox="0 0 680 135" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
+    <a class="marca-web centro" href="/" aria-label="Trazamed inicio"><svg class="wm wm-top" viewBox="0 0 540 135" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
   <defs>
     <linearGradient id="agH" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#4F46E5"/><stop offset="52%" stop-color="#6366F1"/><stop offset="100%" stop-color="#10B981"/></linearGradient>
     <linearGradient id="cgH" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6366F1"/><stop offset="100%" stop-color="#818CF8"/></linearGradient>
@@ -32,7 +35,7 @@
   <path d="M44 74 H61 V102 C61 108 64 111 71 111 H78 V125 H68 C52 125 44 117 44 102 Z" fill="var(--txt)"/>
   <path d="M 18 62.5 L 34 49 L 34 56.5 L 84 56.5 L 84 49 L 100 62.5 L 84 76 L 84 68.5 L 34 68.5 L 34 76 Z" fill="url(#agH)"/>
   <text x="96" y="125" style="font-family:var(--font);font-weight:800;font-size:96px;letter-spacing:-0.035em"><tspan fill="var(--txt)">raza</tspan><tspan fill="#6366F1">med</tspan></text>
-  <g transform="translate(614, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgH)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
+  <g transform="translate(496, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgH)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
 </svg></a>
     <div class="top-der">
       <button class="icon-btn" id="btnTema" aria-label="Cambiar tema" title="Cambiar tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
@@ -47,7 +50,7 @@
   <!-- ====================================================== HERO · bento -->
   <section class="bento b-hero">
     <article class="t t-titular">
-      <div class="logo-hero"><svg class="wm" viewBox="0 0 680 185" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
+      <div class="logo-hero"><svg class="wm" viewBox="0 0 540 185" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
   <defs>
     <linearGradient id="agG" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#4F46E5"/><stop offset="52%" stop-color="#6366F1"/><stop offset="100%" stop-color="#10B981"/></linearGradient>
     <linearGradient id="cgG" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6366F1"/><stop offset="100%" stop-color="#818CF8"/></linearGradient>
@@ -56,7 +59,7 @@
   <path d="M44 74 H61 V102 C61 108 64 111 71 111 H78 V125 H68 C52 125 44 117 44 102 Z" fill="var(--txt)"/>
   <path d="M 18 62.5 L 34 49 L 34 56.5 L 84 56.5 L 84 49 L 100 62.5 L 84 76 L 84 68.5 L 34 68.5 L 34 76 Z" fill="url(#agG)"/>
   <text x="96" y="125" style="font-family:var(--font);font-weight:800;font-size:96px;letter-spacing:-0.035em"><tspan fill="var(--txt)">raza</tspan><tspan fill="#6366F1">med</tspan></text>
-  <g transform="translate(614, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgG)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
+  <g transform="translate(496, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgG)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
   <text x="45" y="160" style="font-family:var(--font);font-weight:600;font-size:16.5px;letter-spacing:0.145em" fill="var(--txt-2)">SISTEMA DE GESTIÓN Y TRAZABILIDAD CLÍNICA</text>
 </svg></div>
       <h1>Cada cita, consulta y fórmula, <span class="subr">trazadas</span> desde la base de datos.</h1>
@@ -170,9 +173,17 @@
     </div>
   </section>
 
+  <!-- ====================================================== MODELO DE DATOS -->
+  <section class="seccion2" id="modelo">
+    <div class="enc2"><div class="etq"><span class="mk"></span>07 / MODELO DE DATOS</div><h2>Así se relacionan los datos</h2>
+      <p>Modelo entidad-relación normalizado a 3FN: catálogos (azul), movimientos del negocio (verde) y auditoría (ámbar). Las reglas viven en PostgreSQL, no en la interfaz.</p></div>
+    <article class="t er-panel revela"><div id="erLanding" aria-live="polite"></div>
+      <div class="er-datos" id="erDatos"></div></article>
+  </section>
+
   <!-- ====================================================== EQUIPO -->
   <section class="seccion2" id="equipo">
-    <div class="enc2"><div class="etq"><span class="mk"></span>07 / EL EQUIPO</div><h2>Quienes lo construyeron</h2>
+    <div class="enc2"><div class="etq"><span class="mk"></span>08 / EL EQUIPO</div><h2>Quienes lo construyeron</h2>
       <p>Proyecto final de Bases de Datos · Universidad del Norte · curso 2424.</p></div>
     <div class="equipo2">
       <div class="t revela"><span class="sq">AP</span><b>Andrés Parejo</b><small>Problema y alcance</small></div>
@@ -192,7 +203,7 @@
   </section>
 </main>
 
-<footer class="site-pie wrap"><div class="wm-wrap wm-pie"><svg class="wm" viewBox="0 0 680 185" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
+<footer class="site-pie wrap"><div class="wm-wrap wm-pie"><svg class="wm" viewBox="0 0 540 185" role="img" aria-label="Trazamed - Sistema de Gestión y Trazabilidad Clínica">
   <defs>
     <linearGradient id="agF" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#4F46E5"/><stop offset="52%" stop-color="#6366F1"/><stop offset="100%" stop-color="#10B981"/></linearGradient>
     <linearGradient id="cgF" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6366F1"/><stop offset="100%" stop-color="#818CF8"/></linearGradient>
@@ -201,11 +212,12 @@
   <path d="M44 74 H61 V102 C61 108 64 111 71 111 H78 V125 H68 C52 125 44 117 44 102 Z" fill="var(--txt)"/>
   <path d="M 18 62.5 L 34 49 L 34 56.5 L 84 56.5 L 84 49 L 100 62.5 L 84 76 L 84 68.5 L 34 68.5 L 34 76 Z" fill="url(#agF)"/>
   <text x="96" y="125" style="font-family:var(--font);font-weight:800;font-size:96px;letter-spacing:-0.035em"><tspan fill="var(--txt)">raza</tspan><tspan fill="#6366F1">med</tspan></text>
-  <g transform="translate(614, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgF)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
+  <g transform="translate(496, 24)"><path d="M13 0 H21 V11 C21 12.5 19.5 13 18 13 H0 V21 H11 C12.5 21 13 22.5 13 24 V34 H21 V21 H34 V13 H21 Z" fill="url(#cgF)"/><path d="M13 13 L21 21" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round"/></g>
   <text x="45" y="160" style="font-family:var(--font);font-weight:600;font-size:16.5px;letter-spacing:0.145em" fill="var(--txt-2)">SISTEMA DE GESTIÓN Y TRAZABILIDAD CLÍNICA</text>
 </svg></div><br>Trazamed · Sistema de gestión y trazabilidad clínica · Bases de Datos 2424 · Universidad del Norte</footer>
 
-<script src="/static/iconos.js?v=25"></script>
+<script src="/static/er.js?v=29"></script>
+<script src="/static/iconos.js?v=29"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
@@ -239,6 +251,12 @@
     window.pintarIconos(); revelar();
   }).catch(function () {});
 
+  (function () {
+    var info = window.ER.dibujar($("#erLanding"), window.ER.ESTATICO);
+    $("#erDatos").innerHTML = ['<span class="chip tbl">' + info.tablas + " tablas</span>", '<span class="chip tbl">' + info.relaciones + " llaves foráneas</span>",
+      '<span class="chip vw">3 vistas</span>', '<span class="chip sp">4 procedimientos</span>', '<span class="chip fn">3 funciones</span>', '<span class="chip trg">3 triggers</span>'].join("");
+  })();
+
   var dias = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], hoy = new Date(), ch = "";
   for (var i = 1; i <= 5; i++) { var f = new Date(hoy.getTime() + i * 864e5); ch += '<span class="' + (i === 2 ? "sel" : "") + '"><small>' + dias[f.getDay()] + "</small><b>" + f.getDate() + "</b></span>"; }
   $("#fechasMovil").innerHTML = ch;
@@ -249,6 +267,6 @@
   revelar();
 })();
 </script>
-<script src="/static/vidrio.js?v=25"></script>
+<script src="/static/vidrio.js?v=29"></script>
 </body>
 </html>

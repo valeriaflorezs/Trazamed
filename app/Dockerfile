@@ -10,6 +10,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src/ ./src/
+RUN useradd --system --no-create-home --uid 10001 trazamed
+USER trazamed
 
 EXPOSE 8000
 

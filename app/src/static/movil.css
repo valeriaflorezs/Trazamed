@@ -1,0 +1,138 @@
+/* =====================================================================
+   Trazamed · AJUSTES PARA CELULAR (se carga al final de todas las hojas)
+   Nada fuera de pantalla, nada superpuesto, nada gigante.
+   ===================================================================== */
+html, body { max-width: 100%; overflow-x: clip; }
+.contenido, .app, .card, .g-2 > *, .g-3 > *, .g-eq > *, .g-kpi > *, .g-cards > *, .bento-kpi > *, .cabecera > * { min-width: 0; }
+.chart, svg.wm { max-width: 100%; }
+img, video, canvas { max-width: 100%; }
+.tabla-wrap { -webkit-overflow-scrolling: touch; max-width: 100%; }
+
+@media (max-width: 960px) {
+  /* ---------- barra superior del panel: cabe entera ---------- */
+  .topnav { padding: 8px 10px 0; }
+  .topnav-in { gap: 6px; padding: 6px 8px 6px 10px; border-radius: 16px; }
+  .marca { min-width: 0; flex: 1 1 auto; }
+  .wm-nav { height: 26px; width: auto; max-width: 100%; }
+  .top-acc { gap: 6px; flex: 0 0 auto; }
+  .top-acc .icon-btn { width: 36px; height: 36px; border-radius: 11px; }
+  .top-acc #btnLog, .top-acc .reloj, .top-acc .estado-bd { display: none !important; }
+  .usuario-btn { padding: 2px !important; }
+  .usuario-menu { position: fixed; right: 10px; left: 10px; top: 64px; width: auto; }
+
+  /* ---------- menú desplegable: sólido, con scroll, sin transparencias ---------- */
+  .menu { top: 64px; left: 10px; right: 10px; }
+  .menu-lista {
+    display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-radius: 18px;
+    max-height: calc(100svh - 84px); overflow-y: auto;
+    background: var(--card, #fff) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45) !important;
+  }
+  .menu a { flex: none; min-width: 0; padding: 12px 12px; font-size: 14px; white-space: normal; }
+  .menu a > span:not(.insignia) { display: inline !important; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- contenido ---------- */
+  .contenido { padding: 14px 12px 72px; min-height: 0; }
+  .cabecera { gap: 10px; margin-bottom: 14px; align-items: stretch; }
+  .cabecera h1 { font-size: 22px; line-height: 1.15; }
+  .cabecera p { font-size: 11px; }
+  .cabecera .acciones, .acciones { display: flex !important; width: 100%; }
+  .cabecera .acciones > * { flex: 1 1 auto; justify-content: center; }
+  .card { padding: 14px; border-radius: 16px; }
+  .card h2 { font-size: 13px; }
+  .card-cab { flex-wrap: wrap; gap: 6px; }
+
+  /* tarjetas de indicadores: compactas */
+  .bento-kpi { gap: 10px; }
+  .bento-kpi > .kpi, .bento-kpi > .kpi:nth-child(n) { min-height: 0; box-shadow: none; }
+  .kpi { padding: 14px; gap: 12px; }
+  .kpi-val, .bento-kpi > .kpi:nth-child(1) .kpi-val { font-size: 28px; }
+  .kpi-ico { width: 42px; height: 42px; flex-shrink: 0; }
+  .kpi:hover { transform: none; }
+  .g-kpi { grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* rejillas y formularios a una columna */
+  .g-2, .g-3, .g-eq, .g-cards, .form-grid, .det-grid { grid-template-columns: 1fr !important; }
+  .campo { min-width: 0; width: 100%; }
+  .filtros { gap: 10px; } .filtros > * { flex: 1 1 140px; min-width: 0; }
+  .mini-stats, .mini-stats.tres, .med-stats { grid-template-columns: 1fr 1fr; }
+  .dona-fila { gap: 12px; }
+  .tabla-min { min-width: 0; width: 100%; }
+  .barra-fila { grid-template-columns: 84px 1fr auto; }
+  table { font-size: 12.5px; } th, td { padding: 8px 8px; }
+
+  /* modales y avisos como hoja inferior */
+  .modal-fondo { padding: 0 !important; align-items: flex-end !important; }
+  .modal { width: 100% !important; max-width: 100% !important; max-height: 92svh; border-radius: 20px 20px 0 0 !important; }
+  .modal-cuerpo { padding: 16px; }
+  .pal { margin-top: 8vh; width: calc(100% - 20px); }
+  .toasts { top: auto; left: 10px; right: 10px; bottom: 10px; pointer-events: none; }
+  .toasts .toast { pointer-events: auto; max-width: 100%; }
+  #dock { left: 8px; right: 8px; width: auto; max-width: none; }
+
+  /* calendario de agenda: scroll horizontal en vez de aplastarse */
+  .cal-wrap, .cal-cont { overflow-x: auto; }
+  .cal { min-width: 560px; }
+}
+
+@media (max-width: 480px) {
+  .g-kpi { grid-template-columns: 1fr; }
+  .mini-stats, .mini-stats.tres, .med-stats { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kpi-val, .bento-kpi > .kpi:nth-child(1) .kpi-val { font-size: 26px; }
+  .cabecera .acciones > .btn { flex: 1 1 calc(50% - 8px); }
+}
+
+/* ---------------------------------------------------------------------
+   Sitio público (landing + login)
+   --------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  /* el héroe crece con su contenido y deja de pisar la siguiente sección */
+  .b-hero { height: auto !important; min-height: 0; grid-template-rows: auto !important; row-gap: 14px; padding-top: 6px; }
+  .b-hero .t-titular, .b-hero .t-3d { overflow: visible; }
+  .t-titular h1 { font-size: clamp(28px, 8vw, 46px); }
+  .stack3d { min-height: 300px; height: 300px; flex: none; }
+  .seccion2 { padding: 28px 0; min-height: 0 !important; }
+}
+@media (max-width: 760px) {
+  .site-top { position: sticky; top: 0; z-index: 50; padding: 8px 10px 0; }
+  .site-top .wrap { padding: 8px 10px; gap: 8px; border-radius: 16px; }
+  .wm-top { height: 28px; }
+  .top-der { gap: 6px; }
+  .top-der .btn, .top-der .btn-login { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+  .top-der .icon-btn { width: 36px; height: 36px; flex: 0 0 auto; }
+  .wrap { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 640px) {
+  .t-titular { padding: 6px 2px 0 !important; }
+  .t-titular h1 { font-size: clamp(26px, 8.4vw, 36px); line-height: 1.08; }
+  .t-titular p { font-size: 15px; }
+  .t-titular .btn, .b-hero .btn { width: 100%; justify-content: center; }
+  .b-hero .acciones, .b-hero [class*="cta"], .t-titular > div:has(> .btn) { flex-direction: column; align-items: stretch; }
+  .t-dato { padding: 14px 16px; } .t-dato b { font-size: 30px; }
+  .stack3d { height: 260px; min-height: 260px; }
+  .capa { width: 180px; height: 104px; margin: -52px 0 0 -90px; font-size: 11px; }
+  .bento { gap: 10px; }
+  .t { padding: 18px; }
+  .cierre { padding: 32px 20px; }
+  .phones { height: 500px; }
+  .phone { width: 200px; }
+  .hero2-panel { padding: 26px 16px 18px; }
+  .caja { padding: 22px 16px; border-radius: 22px; }
+  .acceso-lado { padding: 20px 16px; }
+  .site-pie { padding: 40px 0 36px; }
+}
+
+/* bloque 3D de la landing: sin recortes (el desborde horizontal ya lo evita html{overflow-x:clip}) */
+.stack3d, .t-3d, .b-hero { overflow: visible !important; }
+@media (max-width: 1100px) {
+  .t-3d { margin-top: 8px; }
+  .stack3d { margin-top: 10px; padding: 30px 0; height: 340px; min-height: 340px; flex: none; }
+}
+@media (max-width: 640px) { .stack3d { height: 300px; min-height: 300px; } .stack3d .iso { scale: .82; } }
+
+/* barra superior pública: opaca para que el texto de debajo no se transparente */
+.site-top .wrap {
+  background: color-mix(in srgb, var(--bg, #fff) 95%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) !important; backdrop-filter: blur(18px) !important;
+}
+.site-top { position: sticky; top: 0; z-index: 60; }
