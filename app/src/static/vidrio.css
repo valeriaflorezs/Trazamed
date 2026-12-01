@@ -180,3 +180,6 @@ input, select, textarea { background: rgba(255,255,255,.7) !important; }
 /* barra superior con fondo más sólido para que el logo conserve contraste */
 .topnav-in { background: linear-gradient(135deg, rgba(255,255,255,.9), rgba(241,245,255,.82)) !important; }
 :root[data-tema="oscuro"] .topnav-in { background: linear-gradient(135deg, rgba(14,21,48,.92), rgba(20,28,64,.86)) !important; }
+
+/* menú de usuario flotante (el material de vidrio le ponía position: relative y ensanchaba la barra) */
+@media (min-width: 961px) { .usuario-menu { position: absolute !important; right: 0; top: calc(100% + 12px); z-index: 70; } }
