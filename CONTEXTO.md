@@ -42,8 +42,8 @@ Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de
 1. **Subir a GitHub:** crear un repositorio vacío y ejecutar
    `git remote add origin https://github.com/USUARIO/sigec.git` y luego `git push -u origin main`.
 2. **Revisar los nombres del equipo** (Andrés Parejo, Valeria Flórez, Sara Ibañez, Víctor Mendoza y Santiago Molina) en `README.md` y en el documento Word
-   (el documento entregable es `docs/Trazamed_Documento_Entregable.docx`; `docs/documento_tecnico.md` es el texto base anterior y no se regenera solo).
-3. **Agregar las lecciones aprendidas propias** en la sección 7 del documento.
+   (el documento entregable es `docs/Trazamed_Documento_Entregable.docx`).
+3. **Agregar las lecciones aprendidas propias** en la sección 6 del documento.
 4. **Ensayar la demo** con `docs/guion_demo.md`. Repartición sugerida para la sustentación:
 
 | Integrante | Parte | Tiempo |

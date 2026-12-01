@@ -161,9 +161,9 @@ sigec/
     ├── diagrama_er.png / .md       # diagrama ER (imagen y Mermaid)
     ├── arquitectura.png
     ├── Trazamed_Documento_Entregable.docx  # documento entregable (≤ 5 páginas)
-    ├── documento_tecnico.md        # fuente del documento
     ├── guion_demo.md               # pasos de la demo en vivo
-    └── generar_diagramas.py, md_a_docx.py  # regeneran las imágenes y el .docx
+    ├── api_estructura.png          # diagrama de la estructura de la API
+    └── generar_diagramas.py        # regenera diagrama_er.png y arquitectura.png
 ```
 
 ## Lógica programada en la base de datos
