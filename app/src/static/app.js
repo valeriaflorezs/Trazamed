@@ -86,7 +86,7 @@ async function api(ruta, opciones = {}) {
     msg = Array.isArray(det) ? det.map((e) => `${e.loc?.slice(-1)[0]}: ${e.msg}`).join(" · ") : (det || `Error ${resp.status}`);
   }
   if (!ruta.startsWith("/health")) registrar({ metodo, ruta, status: resp.status, ok: resp.ok, ms, objs: objetosBD(metodo, ruta), error: msg });
-  if (resp.status === 401 && !ruta.startsWith("/auth")) { location.href = "/login?next=" + encodeURIComponent(location.pathname); throw new Error("Sesión vencida"); }
+  if (resp.status === 401 && !ruta.startsWith("/auth")) { location.href = "/login?motivo=expirada&next=" + encodeURIComponent(location.pathname); throw new Error("Sesión vencida"); }
   if (!resp.ok) { const err = new Error(msg); err.status = resp.status; throw err; }
   return datos;
 }
@@ -1177,22 +1177,23 @@ let filtroAcc = "";
 vistas.usuarios = async (el) => {
   const [us, mat, acc] = await Promise.all([api("/usuarios"), api("/usuarios/matriz"), api("/usuarios/accesos?limit=120" + (filtroAcc ? `&accion=${filtroAcc}` : "")), cargarCatalogos()]);
   const porRol = Object.keys(mat.roles).map((r) => ({ r, n: us.filter((u) => u.rol === r && u.activo).length }));
-  const ACC = { LOGIN: "Inicio de sesión", LOGIN_FALLIDO: "Intento fallido", LOGIN_BLOQUEADO: "Cuenta bloqueada", ACCESO_DENEGADO: "Acceso denegado", LECTURA_HISTORIA: "Lectura de historia", CAMBIO_ROL: "Cambio de rol", CAMBIO_ESTADO: "Cambio de estado", USUARIO_CREADO: "Usuario creado", REGISTRO: "Registro" };
-  const tono = { ACCESO_DENEGADO: "err", LOGIN_FALLIDO: "warn", LOGIN_BLOQUEADO: "err", LECTURA_HISTORIA: "acc", CAMBIO_ROL: "pri", CAMBIO_ESTADO: "pri" };
+  const ACC = { LOGIN: "Inicio de sesión", LOGIN_FALLIDO: "Intento fallido", LOGIN_BLOQUEADO: "Cuenta bloqueada", ACCESO_DENEGADO: "Acceso denegado", LECTURA_HISTORIA: "Lectura de historia", CAMBIO_ROL: "Cambio de rol", CAMBIO_ESTADO: "Cambio de estado", CUENTA_BLOQUEADA: "Cuenta bloqueada", DESBLOQUEO: "Desbloqueo", LOGOUT: "Cierre de sesión", LOGOUT_INACTIVIDAD: "Cierre por inactividad", USUARIO_CREADO: "Usuario creado", REGISTRO: "Registro" };
+  const tono = { ACCESO_DENEGADO: "err", LOGIN_FALLIDO: "warn", LOGIN_BLOQUEADO: "err", CUENTA_BLOQUEADA: "err", LECTURA_HISTORIA: "acc", CAMBIO_ROL: "pri", CAMBIO_ESTADO: "pri" };
   el.innerHTML = cabecera("Usuarios y roles", "Quién tiene acceso, con qué permisos y qué hizo con la información", `<button class="btn" data-a="nuevo-usuario">${ICONO.mas} Nuevo usuario</button>`) + `
     <div class="grid g-eq">${kpi(ICONO.user, "var(--pri)", us.filter((u) => u.activo).length, "Usuarios activos", `${us.length} cuentas en total`)}<div class="card"><div class="kpi-lab" style="margin-bottom:8px">Activos por rol</div><div style="display:flex;flex-wrap:wrap;gap:8px">${porRol.map((x) => `${chipRol(x.r)} <b>${x.n}</b>`).join(" &nbsp; ")}</div></div></div>
     <div class="card"><div class="card-cab"><h2>Usuarios</h2></div><div class="tabla-wrap"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Vinculado a</th><th>Último ingreso</th><th>Estado</th></tr></thead><tbody>${us.map((u) => `<tr>
       <td><b>${esc(u.nombre)}</b><div class="sub">${esc(u.usuario)} · ${esc(u.email)}${u.es_demo ? " · demo" : ""}</div></td>
       <td><select data-rol="${u.id_usuario}" aria-label="Rol de ${esc(u.usuario)}">${Object.entries(mat.roles).map(([k, v]) => `<option value="${k}" ${k === u.rol ? "selected" : ""}>${v}</option>`).join("")}</select></td>
       <td>${esc(u.medico || u.paciente || "—")}</td><td>${u.ultimo_ingreso ? fechaHora(u.ultimo_ingreso) : "Nunca"}</td>
-      <td><button class="btn btn-chico ${u.activo ? "btn-sec" : "btn-ok"}" data-act="${u.id_usuario}" data-val="${u.activo ? 0 : 1}">${u.activo ? "Desactivar" : "Activar"}</button></td></tr>`).join("")}</tbody></table></div></div>
+      <td><div class="acciones">${u.bloqueado ? `<span class="rol" style="--c:var(--err)">Bloqueada</span><button class="btn btn-chico btn-ok" data-unl="${u.id_usuario}">Desbloquear</button>` : u.intentos_fallidos ? `<span class="sub">${u.intentos_fallidos} fallos</span>` : ""}<button class="btn btn-chico ${u.activo ? "btn-sec" : "btn-ok"}" data-act="${u.id_usuario}" data-val="${u.activo ? 0 : 1}">${u.activo ? "Desactivar" : "Activar"}</button></div></td></tr>`).join("")}</tbody></table></div></div>
     <div class="card"><div class="card-cab"><h2>Matriz de permisos por rol</h2></div><div class="tabla-wrap"><table class="matriz"><thead><tr><th>Módulo</th>${Object.entries(mat.roles).map(([k, v]) => `<th>${v}</th>`).join("")}</tr></thead><tbody>${mat.matriz.map((f) => `<tr><td><b>${esc(f.modulo)}</b></td>${Object.keys(mat.roles).map((k) => { const p = f.permisos[k]; return `<td class="${p === "—" ? "no" : "si"}">${esc(p)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
       <p class="sub" style="margin:10px 0 0">El servidor valida cada petición contra esta matriz y niega por defecto lo que no está permitido. Un médico solo ve sus citas y un paciente solo lo suyo.</p></div>
-    <div class="card"><div class="card-cab"><h2>Registro de accesos y seguridad</h2><div class="tabs">${[["", "Todo"], ["ACCESO_DENEGADO", "Denegados"], ["LECTURA_HISTORIA", "Historia clínica"], ["CAMBIO_ROL", "Cambios de rol"], ["LOGIN_FALLIDO", "Fallidos"]].map(([k, t]) => `<button class="${filtroAcc === k ? "activo" : ""}" data-fa="${k}">${t}</button>`).join("")}</div></div>
+    <div class="card"><div class="card-cab"><h2>Registro de accesos y seguridad</h2><div class="tabs">${[["", "Todo"], ["ACCESO_DENEGADO", "Denegados"], ["LECTURA_HISTORIA", "Historia clínica"], ["CAMBIO_ROL", "Cambios de rol"], ["LOGIN_FALLIDO", "Fallidos"], ["CUENTA_BLOQUEADA", "Bloqueos"]].map(([k, t]) => `<button class="${filtroAcc === k ? "activo" : ""}" data-fa="${k}">${t}</button>`).join("")}</div></div>
       <div class="linea">${acc.map((a) => `<div class="evento"><b>${fechaHora(a.fecha)}</b> <span class="rol r-${a.rol || "NADA"}" style="--c:var(--${tono[a.accion] || "txt"})">${esc(ACC[a.accion] || a.accion)}</span>
         <div class="sub">${esc(a.usuario || "—")}${a.rol ? ` (${ROL_ES[a.rol] || a.rol})` : ""} · ${esc(a.detalle || "")}${a.ip ? ` · ${esc(a.ip)}` : ""}</div></div>`).join("") || vacio("Sin eventos")}</div></div>`;
   $$("[data-rol]", el).forEach((s) => (s.onchange = () => cambiarRol(Number(s.dataset.rol), s.value, us.find((u) => u.id_usuario === Number(s.dataset.rol)), recargar)));
   $$("[data-act]", el).forEach((b) => (b.onclick = async () => { try { await api(`/usuarios/${b.dataset.act}`, { method: "PATCH", body: { activo: b.dataset.val === "1" } }); toast(b.dataset.val === "1" ? "Cuenta activada" : "Cuenta desactivada"); recargar(); } catch (e) { toast(e.message, "error"); } }));
+  $$("[data-unl]", el).forEach((b) => (b.onclick = async () => { try { await api(`/usuarios/${b.dataset.unl}`, { method: "PATCH", body: { desbloquear: true } }); toast("Cuenta desbloqueada"); recargar(); } catch (e) { toast(e.message, "error"); } }));
   $$("[data-fa]", el).forEach((b) => (b.onclick = () => { filtroAcc = b.dataset.fa; recargar(); }));
 };
 function opcionesVinculo(rol) {
@@ -1218,6 +1219,34 @@ acciones["nuevo-usuario"] = () => formulario({ titulo: "Nuevo usuario", campos: 
     await api("/usuarios", { method: "POST", body }); toast("Usuario creado"); recargar(); } });
 
 
+// ------------------------------------------------------------- cierre por inactividad
+function iniciarInactividad(seg) {
+  if (!seg) return;
+  const AVISO = Math.min(60, Math.floor(seg / 3)) * 1000, LIMITE = seg * 1000;
+  let ultima = Date.now(), ping = Date.now(), aviso = null;
+  const actividad = () => {
+    if (aviso) return; // con el aviso abierto solo cuenta pulsar "Seguir conectado"
+    ultima = Date.now();
+    if (Date.now() - ping > 60000) { ping = Date.now(); fetch("/auth/ping", { method: "POST" }).then((r) => { if (r.status === 401) cerrar("expirada"); }).catch(() => {}); }
+  };
+  ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach((ev) => document.addEventListener(ev, actividad, { passive: true }));
+  const cerrar = async (motivo) => {
+    try { await fetch("/auth/logout?motivo=" + motivo, { method: "POST" }); } catch { /* */ }
+    location.href = "/login?motivo=" + motivo;
+  };
+  setInterval(() => {
+    const falta = LIMITE - (Date.now() - ultima);
+    if (falta <= 0) return cerrar("inactividad");
+    if (falta <= AVISO && !aviso) {
+      aviso = abrirModal({ titulo: "¿Sigue ahí?", cuerpo: `<p>Por seguridad, su sesión se cerrará por inactividad en <b id="cuentaAtras">${Math.ceil(falta / 1000)}</b> segundos.</p>`,
+        pie: `<button class="btn btn-sec" id="salirYa">Cerrar sesión</button><button class="btn" id="seguir">Seguir conectado</button>` });
+      $("#seguir", aviso).onclick = () => { aviso.cerrar(); aviso = null; ultima = Date.now(); ping = Date.now(); fetch("/auth/ping", { method: "POST" }).catch(() => {}); };
+      $("#salirYa", aviso).onclick = () => cerrar("logout");
+    }
+    if (aviso) { const c = $("#cuentaAtras"); if (c) c.textContent = Math.max(0, Math.ceil(falta / 1000)); }
+  }, 1000);
+}
+
 // ------------------------------------------------------------- arranque
 async function verificarBD() {
   try { await api("/health"); BD_OK = true; } catch { BD_OK = false; }
@@ -1235,5 +1264,6 @@ verificarBD(); setInterval(verificarBD, 30000);
   } catch { location.href = "/login?next=/app"; return; }
   pintarOperador();
   aplicarRol();
+  iniciarInactividad(YO.inactividad);
   navegar();
 })();

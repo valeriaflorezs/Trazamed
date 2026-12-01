@@ -6,12 +6,12 @@
   <title>Acceso · Trazamed</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=29">
-  <link rel="stylesheet" href="/static/site.css?v=29">
-  <link rel="stylesheet" href="/static/landing.css?v=29">
-  <link rel="stylesheet" href="/static/estilo.css?v=29">
-  <link rel="stylesheet" href="/static/vidrio.css?v=29">
-  <link rel="stylesheet" href="/static/movil.css?v=29">
+  <link rel="stylesheet" href="/static/styles.css?v=30">
+  <link rel="stylesheet" href="/static/site.css?v=30">
+  <link rel="stylesheet" href="/static/landing.css?v=30">
+  <link rel="stylesheet" href="/static/estilo.css?v=30">
+  <link rel="stylesheet" href="/static/vidrio.css?v=30">
+  <link rel="stylesheet" href="/static/movil.css?v=30">
 </head>
 <body class="site">
 <div class="acceso">
@@ -56,7 +56,7 @@
           <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             <input id="iClave" type="password" autocomplete="current-password" placeholder="••••••••" required>
             <button class="ojo" type="button" data-ojo="iClave" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
-        <div class="fila-opc"><label><input type="checkbox" id="iRecordar"> Mantener sesión 30 días</label></div>
+        <div class="fila-opc"><span class="sub" style="font-size:12.5px">Por seguridad, la sesión se cierra tras 15 minutos sin actividad.</span><input type="checkbox" id="iRecordar" hidden></div>
         <div class="error-caja" id="eIngreso" role="alert"></div>
         <button class="btn btn-envio" type="submit" id="bIngreso">Iniciar sesión</button>
       </form>
@@ -80,7 +80,7 @@
             <input id="rEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" maxlength="120" required></div></div>
         <div class="campo"><label for="rClave">Contraseña</label>
           <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            <input id="rClave" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" maxlength="72" required>
+            <input id="rClave" type="password" autocomplete="new-password" placeholder="Mínimo 10, con mayúscula y número" maxlength="72" required>
             <button class="ojo" type="button" data-ojo="rClave" aria-label="Mostrar contraseña"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
           <div class="fuerza" id="fuerza"><i></i><i></i><i></i><i></i></div><div class="fuerza-txt" id="fuerzaTxt">Use letras, números y símbolos.</div></div>
         <div class="campo"><label for="rClave2">Repetir contraseña</label>
@@ -106,7 +106,7 @@
   </section>
 </div>
 
-<script src="/static/iconos.js?v=29"></script>
+<script src="/static/iconos.js?v=30"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
@@ -140,7 +140,7 @@
   // medidor de fortaleza
   $("#rClave").oninput = function () {
     var v = this.value, p = 0;
-    if (v.length >= 8) p++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) p++; if (/\d/.test(v)) p++; if (/[^A-Za-z0-9]/.test(v) || v.length >= 14) p++;
+    if (v.length >= 10) p++; if (/[a-z]/.test(v) && /[A-Z]/.test(v)) p++; if (/\d/.test(v)) p++; if (/[^A-Za-z0-9]/.test(v) || v.length >= 14) p++;
     var col = ["var(--err)", "var(--warn)", "#84cc16", "var(--ok)"], txt = ["Muy débil", "Débil", "Buena", "Muy segura"];
     document.querySelectorAll("#fuerza i").forEach(function (e, i) { e.style.background = i < p ? col[p - 1] : ""; });
     $("#fuerzaTxt").textContent = v ? txt[Math.max(0, p - 1)] : "Use letras, números y símbolos.";
@@ -156,6 +156,9 @@
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok) throw new Error(msg(d, r.status)); return d; }); });
   }
+
+  var motivo = params.get("motivo");
+  if (motivo) mostrarError("#eIngreso", motivo === "inactividad" ? "Su sesión se cerró por inactividad. Inicie sesión de nuevo." : "Su sesión expiró. Inicie sesión de nuevo.");
 
   $("#fIngreso").onsubmit = function (e) {
     e.preventDefault(); var u = $("#iUsuario").value.trim(), c = $("#iClave").value;
@@ -175,7 +178,8 @@
     if (n.length < 2) return mostrarError("#eRegistro", "Escriba su nombre completo.");
     if (!/^[a-z0-9_.]{3,30}$/.test(u)) return mostrarError("#eRegistro", "El usuario debe tener 3 a 30 caracteres: minúsculas, números, punto o guion bajo.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(m)) return mostrarError("#eRegistro", "Escriba un correo válido.");
-    if (c.length < 8) return mostrarError("#eRegistro", "La contraseña debe tener al menos 8 caracteres.");
+    if (c.length < 10) return mostrarError("#eRegistro", "La contraseña debe tener al menos 10 caracteres.");
+    if (!(/[a-z]/.test(c) && /[A-Z]/.test(c) && /\d/.test(c))) return mostrarError("#eRegistro", "La contraseña debe combinar mayúsculas, minúsculas y números.");
     if (c !== $("#rClave2").value) return mostrarError("#eRegistro", "Las contraseñas no coinciden.");
     ocupado($("#bRegistro"), true);
     enviar("/auth/registro", { tipo_documento: $("#rTipo").value, documento: doc, fecha_nacimiento: nac, nombre: n, usuario: u, email: m, clave: c })
@@ -190,6 +194,6 @@
   else $("#iUsuario").focus();
 })();
 </script>
-<script src="/static/vidrio.js?v=29"></script>
+<script src="/static/vidrio.js?v=30"></script>
 </body>
 </html>

@@ -120,6 +120,19 @@ async def control_acceso(request: Request, call_next):
     return await call_next(request)
 
 
+@app.middleware("http")
+async def renovar_sesion(request: Request, call_next):
+    """Sesión deslizante: la actividad real del usuario renueva la cookie; las consultas automáticas no."""
+    resp = await call_next(request)
+    ruta = request.url.path
+    sesion = getattr(request.state, "sesion", None)
+    if sesion and not ruta.startswith(("/static/", "/health", "/auth/logout", "/favicon.ico")):
+        datos = auth.leer_sesion(request)
+        if datos:
+            auth.renovar_sesion(request, resp, datos)
+    return resp
+
+
 # Traduce los errores de PostgreSQL a respuestas HTTP claras.
 # Los mensajes de RAISE EXCEPTION de los procedimientos y triggers llegan al cliente.
 ERRORES_SQL = {

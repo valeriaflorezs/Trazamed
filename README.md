@@ -88,6 +88,14 @@ lo crea un administrador en la vista **Usuarios**. La auditoría de accesos (`au
 sesión, intentos fallidos, accesos denegados, lecturas de historia clínica y cambios de rol. La tabla `usuario` y
 `auditoria_acceso` se crean solas (`sql/07_usuarios.sql`).
 
+**Sesión y bloqueo de cuentas.** La sesión se cierra tras **15 minutos sin actividad** (el navegador avisa un
+minuto antes y permite seguir conectado; el servidor lo vuelve a comprobar en cada petición). Tras **5 contraseñas
+incorrectas seguidas** la cuenta queda **bloqueada 15 minutos**; un administrador puede desbloquearla en la vista
+Usuarios. Las cuentas demo no se bloquean (su clave es pública). Las contraseñas nuevas exigen mínimo 10 caracteres
+con mayúscula, minúscula y número, sin el nombre de usuario ni claves comunes. Todo queda en `auditoria_acceso`
+(`LOGIN_FALLIDO`, `CUENTA_BLOQUEADA`, `DESBLOQUEO`, `LOGOUT_INACTIVIDAD`). Se ajusta con las variables
+`SESION_INACTIVIDAD_MIN`, `MAX_INTENTOS_FALLIDOS` y `BLOQUEO_MINUTOS` (ver `.env.example`).
+
 ### Interfaz web
 
 La interfaz (HTML, CSS y JavaScript sin dependencias, en `app/src/static/`) la sirve el

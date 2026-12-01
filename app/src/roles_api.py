@@ -27,7 +27,7 @@ class UsuarioNuevo(BaseModel):
     usuario: str = Field(pattern=r"^[a-z0-9_.]{3,30}$")
     nombre: str = Field(min_length=2, max_length=80)
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", max_length=120)
-    clave: str = Field(min_length=8, max_length=72)
+    clave: str = Field(min_length=10, max_length=72)
     rol: Rol
     id_medico: Optional[int] = None
     id_paciente: Optional[int] = None
@@ -36,6 +36,7 @@ class UsuarioNuevo(BaseModel):
 class UsuarioCambio(BaseModel):
     rol: Optional[Rol] = None
     activo: Optional[bool] = None
+    desbloquear: Optional[bool] = None
     id_medico: Optional[int] = None
     id_paciente: Optional[int] = None
 
@@ -44,6 +45,7 @@ class UsuarioCambio(BaseModel):
 def listar_usuarios():
     return consultar(
         """SELECT u.id_usuario, u.usuario, u.nombre, u.email, u.rol, u.activo, u.es_demo, u.fecha_registro, u.ultimo_ingreso,
+                  u.intentos_fallidos, (u.bloqueado_hasta > now()) AS bloqueado, u.bloqueado_hasta,
                   u.id_medico, m.nombres || ' ' || m.apellidos AS medico,
                   u.id_paciente, p.nombres || ' ' || p.apellidos AS paciente
            FROM usuario u
@@ -70,6 +72,7 @@ def matriz():
 def crear_usuario(datos: UsuarioNuevo, request: Request):
     if consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s OR lower(email) = lower(%s)", (datos.usuario, datos.email)):
         raise HTTPException(409, "Ya existe un usuario con ese nombre o correo")
+    auth.validar_clave(datos.clave, datos.usuario)
     if datos.rol == "MEDICO" and not datos.id_medico:
         raise HTTPException(400, "Un usuario con rol Médico debe vincularse a un médico")
     if datos.rol == "PACIENTE" and not datos.id_paciente:
@@ -109,6 +112,9 @@ def cambiar_usuario(id_usuario: int, datos: UsuarioCambio, request: Request):
         (nuevo_rol, campos.get("activo", actual["activo"]), id_medico, id_paciente, id_usuario),
     )
     cambios = []
+    if campos.get("desbloquear"):
+        ejecutar("UPDATE usuario SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id_usuario = %s", (id_usuario,))
+        cambios.append("cuenta desbloqueada")
     if nuevo_rol != actual["rol"]:
         cambios.append(f"rol {actual['rol']} -> {nuevo_rol}")
     if fila["activo"] != actual["activo"]:
@@ -116,7 +122,7 @@ def cambiar_usuario(id_usuario: int, datos: UsuarioCambio, request: Request):
     if (fila["id_medico"], fila["id_paciente"]) != (actual["id_medico"], actual["id_paciente"]):
         cambios.append("vínculo clínico actualizado")
     if cambios:
-        accion = "CAMBIO_ROL" if nuevo_rol != actual["rol"] else "CAMBIO_ESTADO"
+        accion = "CAMBIO_ROL" if nuevo_rol != actual["rol"] else ("DESBLOQUEO" if campos.get("desbloquear") else "CAMBIO_ESTADO")
         auth.registrar_acceso(yo.get("nombre"), "ADMIN", accion, f"{actual['usuario']}: " + ", ".join(cambios), auth._ip(request))
     return fila
 

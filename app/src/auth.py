@@ -37,6 +37,12 @@ REGISTRO_ABIERTO = (os.getenv("REGISTRO_ABIERTO", "true").strip().lower() not in
 ITER = 600_000  # OWASP 2023 para PBKDF2-HMAC-SHA256; los hashes antiguos (200k) se actualizan al iniciar sesión
 DEMO_USUARIO, DEMO_CLAVE = "demo", "Demo2026!"
 SESION_CORTA, SESION_LARGA = 8 * 3600, 30 * 24 * 3600
+# Cierre por inactividad: sin actividad del usuario la sesión caduca (el navegador avisa un minuto antes).
+INACTIVIDAD = int(float(os.getenv("SESION_INACTIVIDAD_MIN", "15")) * 60)
+GRACIA = 30  # margen para que el cierre del navegador llegue antes que el del servidor
+# Bloqueo de cuenta: tras N contraseñas incorrectas seguidas la cuenta queda bloqueada unos minutos.
+MAX_FALLOS = int(os.getenv("MAX_INTENTOS_FALLIDOS", "5"))
+BLOQUEO_MIN = int(os.getenv("BLOQUEO_MINUTOS", "15"))
 
 router = APIRouter(prefix="/auth", tags=["Acceso"])
 
@@ -79,15 +85,29 @@ def leer_sesion(request: Request) -> Optional[dict]:
         datos = json.loads(base64.urlsafe_b64decode(cuerpo + "=" * (-len(cuerpo) % 4)))
     except Exception:
         return None
-    return datos if datos.get("exp", 0) > time.time() else None
+    ahora = time.time()
+    if datos.get("exp", 0) <= ahora or ahora - datos.get("ult", 0) > INACTIVIDAD + GRACIA:
+        return None  # vencida por tiempo total o por inactividad
+    return datos
+
+
+def _poner_cookie(request: Request, response: Response, datos: dict) -> None:
+    seguro = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    persistente = datos.get("rec")
+    max_age = max(1, int(datos["exp"] - time.time())) if persistente else None
+    response.set_cookie(COOKIE, _firmar(datos), max_age=max_age, httponly=True, samesite="lax", secure=seguro, path="/")
+
+
+def renovar_sesion(request: Request, response: Response, sesion: dict) -> None:
+    """Sesión deslizante: cada petición de usuario (no las automáticas) mueve la marca de última actividad."""
+    if time.time() - sesion.get("ult", 0) >= 20:
+        _poner_cookie(request, response, {k: v for k, v in sesion.items() if k != "ult"} | {"ult": int(time.time())})
 
 
 def _abrir_sesion(request: Request, response: Response, u: dict, recordar: bool) -> dict:
     dur = SESION_LARGA if recordar else SESION_CORTA
     publico = {"id": u["id_usuario"], "usuario": u["usuario"], "nombre": u["nombre"], "rol": u["rol"], "demo": u["es_demo"]}
-    token = _firmar({**publico, "exp": int(time.time()) + dur})
-    seguro = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
-    response.set_cookie(COOKIE, token, max_age=dur if recordar else None, httponly=True, samesite="lax", secure=seguro, path="/")
+    _poner_cookie(request, response, {**publico, "exp": int(time.time()) + dur, "ult": int(time.time()), "rec": bool(recordar)})
     return publico
 
 
@@ -154,7 +174,7 @@ class Registro(BaseModel):
     nombre: str = Field(min_length=2, max_length=80)
     usuario: str = Field(pattern=r"^[a-z0-9_.]{3,30}$", description="3-30 caracteres: minúsculas, números, punto o guion bajo")
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", max_length=120)
-    clave: str = Field(min_length=8, max_length=72)
+    clave: str = Field(min_length=10, max_length=72)
     recordar: bool = False
 
 
@@ -183,6 +203,8 @@ CREATE TABLE IF NOT EXISTS usuario (
 
 DDL_ROLES = """
 ALTER TABLE usuario ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS intentos_fallidos INT NOT NULL DEFAULT 0;
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS bloqueado_hasta TIMESTAMP;
 ALTER TABLE usuario ADD COLUMN IF NOT EXISTS id_medico INT REFERENCES medico (id_medico) ON DELETE SET NULL;
 ALTER TABLE usuario ADD COLUMN IF NOT EXISTS id_paciente INT REFERENCES paciente (id_paciente) ON DELETE SET NULL;
 ALTER TABLE usuario DROP CONSTRAINT IF EXISTS usuario_rol_check;
@@ -261,12 +283,29 @@ def registrar_acceso(usuario: Optional[str], rol: Optional[str], accion: str, de
         log.exception("No se pudo registrar el evento de acceso")
 
 
+# ------------------------------------------------------------------ política de contraseñas
+COMUNES = {"password", "contrasena", "1234567890", "qwertyuiop", "trazamed", "administrador", "clave12345", "abcdefghij"}
+
+
+def validar_clave(clave: str, usuario: str = "") -> None:
+    """Mínimo 10 caracteres con mayúscula, minúscula y número; sin el usuario ni claves comunes."""
+    if len(clave) < 10:
+        raise HTTPException(400, "La contraseña debe tener al menos 10 caracteres")
+    if not (re.search(r"[a-z]", clave) and re.search(r"[A-Z]", clave) and re.search(r"\d", clave)):
+        raise HTTPException(400, "La contraseña debe combinar mayúsculas, minúsculas y números")
+    if usuario and len(usuario) >= 3 and usuario.lower() in clave.lower():
+        raise HTTPException(400, "La contraseña no puede contener su nombre de usuario")
+    if re.sub(r"[^a-z]", "", clave.lower()) in COMUNES or clave.lower() in COMUNES:
+        raise HTTPException(400, "Esa contraseña es demasiado común; elija otra")
+
+
 # ------------------------------------------------------------------ endpoints
 @router.post("/registro", status_code=201, summary="Crear cuenta de paciente")
 def registro(datos: Registro, request: Request, response: Response):
     if not REGISTRO_ABIERTO:
         raise HTTPException(403, "El registro de cuentas nuevas está deshabilitado. Solicite acceso al administrador.")
     _limitar("reg:" + _ip(request), 10, 3600)
+    validar_clave(datos.clave, datos.usuario)
     if consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (datos.usuario,)):
         raise HTTPException(409, "Ese nombre de usuario ya está en uso")
     if consultar_uno("SELECT 1 FROM usuario WHERE lower(email) = lower(%s)", (datos.email,)):
@@ -300,15 +339,33 @@ def login(datos: Ingreso, request: Request, response: Response):
     _limitar(f"login:{_ip(request)}:{nombre}", 6, 300)
     if nombre != DEMO_USUARIO:  # la clave de la demo es pública: no hay nada que forzar y así nadie puede bloquearla
         _limitar(f"login-usuario:{nombre}", 30, 900)  # tope global por cuenta (ataques distribuidos)
-    u = consultar_uno("SELECT * FROM usuario WHERE usuario = %s OR lower(email) = %s", (nombre, nombre))
+    u = consultar_uno(
+        """SELECT *, (bloqueado_hasta > now()) AS bloqueado,
+                  GREATEST(1, CEIL(EXTRACT(EPOCH FROM (bloqueado_hasta - now())) / 60))::int AS min_bloqueo
+           FROM usuario WHERE usuario = %s OR lower(email) = %s""", (nombre, nombre))
+    protegida = bool(u) and not u["es_demo"]  # las cuentas demo tienen clave pública: no se bloquean
+    if protegida and u["bloqueado"]:
+        registrar_acceso(u["nombre"], u["rol"], "LOGIN_BLOQUEADO", f"Cuenta bloqueada: quedan {u['min_bloqueo']} min", _ip(request))
+        raise HTTPException(423, f"Cuenta bloqueada por demasiados intentos fallidos. Intente de nuevo en {u['min_bloqueo']} min o pida al administrador que la desbloquee.")
     ok = verificar(datos.clave, u["clave_hash"] if u else HASH_FALSO)
     if not (u and ok):
-        registrar_acceso(nombre, None, "LOGIN_FALLIDO", "Usuario o contraseña incorrectos", _ip(request))
+        if protegida:
+            f = consultar_uno(
+                """UPDATE usuario SET intentos_fallidos = intentos_fallidos + 1,
+                          bloqueado_hasta = CASE WHEN intentos_fallidos + 1 >= %s THEN now() + make_interval(mins => %s) END
+                   WHERE id_usuario = %s RETURNING intentos_fallidos, (bloqueado_hasta IS NOT NULL) AS bloqueada""",
+                (MAX_FALLOS, BLOQUEO_MIN, u["id_usuario"]))
+            if f["bloqueada"]:
+                registrar_acceso(u["nombre"], u["rol"], "CUENTA_BLOQUEADA", f"{MAX_FALLOS} intentos fallidos: bloqueada {BLOQUEO_MIN} min", _ip(request))
+                raise HTTPException(423, f"Cuenta bloqueada {BLOQUEO_MIN} minutos por demasiados intentos fallidos.")
+            registrar_acceso(u["nombre"], u["rol"], "LOGIN_FALLIDO", f"Contraseña incorrecta (intento {f['intentos_fallidos']} de {MAX_FALLOS})", _ip(request))
+        else:
+            registrar_acceso(nombre, None, "LOGIN_FALLIDO", "Usuario o contraseña incorrectos", _ip(request))
         raise HTTPException(401, "Usuario o contraseña incorrectos")
     if not u["activo"]:
         registrar_acceso(u["nombre"], u["rol"], "LOGIN_BLOQUEADO", "Cuenta desactivada", _ip(request))
         raise HTTPException(403, "Su cuenta está desactivada. Comuníquese con el administrador.")
-    ejecutar("UPDATE usuario SET ultimo_ingreso = now() WHERE id_usuario = %s", (u["id_usuario"],))
+    ejecutar("UPDATE usuario SET ultimo_ingreso = now(), intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id_usuario = %s", (u["id_usuario"],))
     if f"${ITER}$" not in u["clave_hash"]:  # hash con menos iteraciones: se actualiza con la clave que acaba de validarse
         ejecutar("UPDATE usuario SET clave_hash = %s WHERE id_usuario = %s", (hashear(datos.clave), u["id_usuario"]))
     _olvidar(f"login:{_ip(request)}:{nombre}")
@@ -317,13 +374,24 @@ def login(datos: Ingreso, request: Request, response: Response):
 
 
 @router.post("/logout", summary="Cerrar sesión")
-def logout(request: Request, response: Response):
+def logout(request: Request, response: Response, motivo: str = ""):
+    sesion = leer_sesion(request)
+    if sesion:
+        registrar_acceso(sesion["nombre"], sesion["rol"], "LOGOUT_INACTIVIDAD" if motivo == "inactividad" else "LOGOUT",
+                         "Cierre por inactividad" if motivo == "inactividad" else "Cierre de sesión", _ip(request))
     # Mismos atributos con que se creó el cookie: los navegadores móviles ignoran
     # el borrado de un cookie Secure si el Set-Cookie de borrado no es también Secure.
     seguro = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     response.delete_cookie(COOKIE, path="/", secure=seguro, httponly=True, samesite="lax")
     response.headers["Cache-Control"] = "no-store"
     return {"ok": True}
+
+
+@router.post("/ping", summary="Mantiene viva la sesión mientras el usuario está activo")
+def ping(request: Request):
+    if not leer_sesion(request):
+        raise HTTPException(401, "Sin sesión")
+    return {"ok": True, "inactividad": INACTIVIDAD}
 
 
 @router.get("/yo", summary="Usuario de la sesión actual (rol vigente en la BD)")
@@ -335,7 +403,7 @@ def yo(request: Request):
     if not u or not u["activo"]:
         raise HTTPException(401, "Sesión no válida")
     return {"id": u["id_usuario"], "usuario": u["usuario"], "nombre": u["nombre"], "rol": u["rol"], "demo": u["es_demo"],
-            "id_medico": u["id_medico"], "id_paciente": u["id_paciente"]}
+            "id_medico": u["id_medico"], "id_paciente": u["id_paciente"], "inactividad": INACTIVIDAD}
 
 
 @router.get("/estadisticas", summary="Cifras públicas para la página de inicio")

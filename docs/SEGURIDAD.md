@@ -19,3 +19,10 @@
 - Errores inesperados de PostgreSQL no revelan el esquema al cliente (se registran en el servidor).
 - Solo el rol `ADMIN` puede eliminar registros. `REGISTRO_ABIERTO=false` cierra el alta de cuentas.
 - Contenedor sin privilegios (usuario no root).
+
+## Sesión, bloqueo y contraseñas
+
+- **Inactividad:** la cookie lleva la última actividad y el servidor la rechaza pasados 15 min (+30 s de margen). Las peticiones automáticas (`/health`) no la renuevan. El navegador avisa a 1 min y cierra la sesión.
+- **Bloqueo:** 5 fallos seguidos bloquean la cuenta 15 min (HTTP 423); el administrador puede desbloquear. Las cuentas demo están exentas.
+- **Contraseñas:** mínimo 10 caracteres, mayúscula, minúscula y número; no puede contener el usuario ni ser una clave común.
+- **Trazabilidad:** inicios, fallos, bloqueos, desbloqueos y cierres por inactividad se registran en `auditoria_acceso`.
