@@ -61,6 +61,8 @@ Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de
 - **Mostrar una regla de negocio:** intente agendar dos veces el mismo turno; la base de datos lo rechaza.
 - **Mostrar el rollback:** atienda una cita recetando 500 unidades de *Betametasona*. Sale el
   error "Stock insuficiente" y la cita sigue *Programada*, sin consulta ni pago.
+- **Mostrar los roles:** entre como `farmacia` (solo ve fórmulas sin diagnóstico), luego como `medico` (solo sus citas) y como `paciente`
+  (solo su historia). Con `demo` abra **Usuarios**: matriz de permisos, cambio de rol y registro de accesos denegados.
 - **Mostrar la auditoría:** en "Ver" de cualquier cita aparece el historial que registra el trigger, con el operador que hizo el cambio.
 - **Atender:** solo se atienden citas de hoy o anteriores (hay 4 de hoy en el seed). La inasistencia solo se puede marcar cuando la hora ya pasó.
 - **Laboratorio BD** (menú lateral): ejecuta en vivo doble reserva, rollback, atender cita futura, cita en el pasado y funciones.

@@ -142,3 +142,31 @@ tbody tr:hover { background: rgba(59,130,246,.10); }
 .btn-sec, .icon-btn { background: var(--card-fill) !important; }
 input, select, textarea { background: rgba(255,255,255,.7) !important; }
 :root[data-tema="oscuro"] input, :root[data-tema="oscuro"] select, :root[data-tema="oscuro"] textarea { background: rgba(255,255,255,.08) !important; }
+
+
+/* =====================================================================
+   Roles: etiquetas, matriz de permisos, cuentas demo y registro
+   ===================================================================== */
+.rol { --c: var(--pri); display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 6px; font: 600 12px/1.5 var(--font); color: var(--txt);
+  background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+.rol::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.r-ADMIN { --c: #7c3aed; } .r-RECEPCION { --c: #3b82f6; } .r-MEDICO { --c: #10b981; } .r-FARMACIA { --c: #0ea5e9; } .r-PACIENTE { --c: #a855f7; }
+.matriz td, .matriz th { text-align: center; white-space: nowrap; } .matriz td:first-child, .matriz th:first-child { text-align: left; }
+.matriz td.si { color: var(--txt); font-weight: 600; background: color-mix(in srgb, #10b981 12%, transparent); }
+.matriz td.no { color: var(--txt-3, var(--txt-2)); }
+.consulta-bloque table { margin-top: 8px; }
+.demo-roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.demo-roles .btn { margin: 0; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; height: auto; padding: 9px 12px; white-space: normal; }
+.demo-roles .btn span { font-size: 12px; font-weight: 500; opacity: .8; }
+.demo-roles .btn:first-child { grid-column: 1 / -1; }
+.fila-doc { display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
+.campo input[type="date"], .campo select { width: 100%; }
+@media (max-width: 480px) { .demo-roles { grid-template-columns: 1fr; } }
+#menu a[hidden], .icon-btn[hidden] { display: none !important; }
+
+/* menú móvil: fondo sólido y filas del mismo alto */
+@media (max-width: 960px) {
+  .menu-lista { background: color-mix(in srgb, var(--bg) 96%, #000) !important; border: 1px solid var(--line); max-height: calc(100svh - 110px); overflow-y: auto; }
+  .menu a { min-height: 46px; display: flex; align-items: center; gap: 10px; white-space: nowrap; flex: 1 1 100%; }
+  .menu a[hidden] { display: none !important; }
+}

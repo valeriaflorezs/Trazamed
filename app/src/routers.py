@@ -8,7 +8,7 @@
 from datetime import date, datetime
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from psycopg.types.json import Jsonb
 
 from .crud import crear_router_crud
@@ -102,7 +102,8 @@ def facturado(id_: int, desde: date, hasta: date):
 
 
 @medicos.get("/{id_}/agenda", summary="Agenda del médico (vista vw_agenda_detallada)")
-def agenda_medico(id_: int, desde: Optional[date] = None, hasta: Optional[date] = None):
+def agenda_medico(id_: int, request: Request, desde: Optional[date] = None, hasta: Optional[date] = None):
+    _validar_medico(request, id_)
     return consultar(
         """
         SELECT * FROM vw_agenda_detallada
@@ -125,17 +126,45 @@ def horarios_medico(id_: int):
 # ------------------------------------------------------------------ Citas
 citas = APIRouter(prefix="/citas", tags=["Citas"])
 
+
+def _sesion(request: Request) -> dict:
+    return getattr(request.state, "sesion", None) or {}
+
+
+def _validar_medico(request: Request, id_medico: int) -> None:
+    """Filtro por fila: un MEDICO solo accede a las citas que son suyas."""
+    s = _sesion(request)
+    if s.get("rol") == "MEDICO" and s.get("id_medico") != id_medico:
+        raise HTTPException(status_code=403, detail="Esta cita pertenece a otro médico")
+
+
+def _cita_o_404(id_cita: int) -> dict:
+    fila = consultar_uno("SELECT * FROM vw_agenda_detallada WHERE id_cita = %s", (id_cita,))
+    if not fila:
+        raise HTTPException(status_code=404, detail=f"No existe la cita {id_cita}")
+    return fila
+
+
+def _cita_propia(request: Request, id_cita: int) -> dict:
+    fila = _cita_o_404(id_cita)
+    _validar_medico(request, fila["id_medico"])
+    return fila
+
 EstadoCita = Literal["PROGRAMADA", "ATENDIDA", "CANCELADA", "NO_ASISTIO"]
 
 
 @citas.get("", summary="Agenda general con filtros (vista vw_agenda_detallada)")
 def listar_citas(
+    request: Request,
     estado: Optional[EstadoCita] = None,
     id_medico: Optional[int] = None,
     id_paciente: Optional[int] = None,
     desde: Optional[date] = None,
     hasta: Optional[date] = None,
 ):
+    s = _sesion(request)
+    if s.get("rol") == "MEDICO":  # un médico solo ve su propia agenda
+        id_medico = s.get("id_medico") or -1
     return consultar(
         """
         SELECT * FROM vw_agenda_detallada
@@ -151,11 +180,8 @@ def listar_citas(
 
 
 @citas.get("/{id_cita}", summary="Detalle de una cita (vista vw_agenda_detallada)")
-def obtener_cita(id_cita: int):
-    fila = consultar_uno("SELECT * FROM vw_agenda_detallada WHERE id_cita = %s", (id_cita,))
-    if not fila:
-        raise HTTPException(status_code=404, detail=f"No existe la cita {id_cita}")
-    return fila
+def obtener_cita(id_cita: int, request: Request):
+    return _cita_propia(request, id_cita)
 
 
 @citas.post("", status_code=201, summary="Agendar cita (procedimiento sp_agendar_cita)")
@@ -164,11 +190,12 @@ def agendar_cita(datos: CitaNueva):
         "CALL sp_agendar_cita(%s, %s, %s, %s, %s, NULL)",
         (datos.id_paciente, datos.id_medico, datos.fecha_hora, datos.motivo, datos.duracion_min),
     )
-    return obtener_cita(res["p_id_cita"])
+    return _cita_o_404(res["p_id_cita"])
 
 
 @citas.post("/{id_cita}/atender", summary="Atender cita: consulta + fórmula + pago (sp_atender_cita)")
-def atender_cita(id_cita: int, datos: AtencionCita):
+def atender_cita(id_cita: int, datos: AtencionCita, request: Request):
+    _cita_propia(request, id_cita)
     res = consultar_uno(
         "CALL sp_atender_cita(%s, %s, %s, %s, %s, NULL)",
         (
@@ -179,23 +206,30 @@ def atender_cita(id_cita: int, datos: AtencionCita):
             datos.metodo_pago,
         ),
     )
-    return {"cita": obtener_cita(id_cita), **consulta_de_cita(id_cita), "id_consulta": res["p_id_consulta"]}
+    return {"cita": _cita_o_404(id_cita), **_consulta_de(id_cita), "id_consulta": res["p_id_consulta"]}
 
 
 @citas.post("/{id_cita}/cancelar", summary="Cancelar cita (sp_cambiar_estado_cita)")
-def cancelar_cita(id_cita: int):
+def cancelar_cita(id_cita: int, request: Request):
+    _cita_propia(request, id_cita)
     ejecutar("CALL sp_cambiar_estado_cita(%s, 'CANCELADA')", (id_cita,))
-    return obtener_cita(id_cita)
+    return _cita_o_404(id_cita)
 
 
 @citas.post("/{id_cita}/inasistencia", summary="Marcar inasistencia (sp_cambiar_estado_cita)")
-def marcar_inasistencia(id_cita: int):
+def marcar_inasistencia(id_cita: int, request: Request):
+    _cita_propia(request, id_cita)
     ejecutar("CALL sp_cambiar_estado_cita(%s, 'NO_ASISTIO')", (id_cita,))
-    return obtener_cita(id_cita)
+    return _cita_o_404(id_cita)
 
 
 @citas.get("/{id_cita}/consulta", summary="Consulta y fórmula médica de una cita atendida")
-def consulta_de_cita(id_cita: int):
+def consulta_de_cita(id_cita: int, request: Request):
+    _cita_propia(request, id_cita)
+    return _consulta_de(id_cita)
+
+
+def _consulta_de(id_cita: int) -> dict:
     consulta = consultar_uno("SELECT * FROM consulta WHERE id_cita = %s", (id_cita,))
     if not consulta:
         raise HTTPException(status_code=404, detail=f"La cita {id_cita} no tiene consulta registrada")
@@ -213,7 +247,8 @@ def consulta_de_cita(id_cita: int):
 
 
 @citas.get("/{id_cita}/auditoria", summary="Historial de cambios (tabla llenada por trg_auditoria_cita)")
-def auditoria_cita(id_cita: int):
+def auditoria_cita(id_cita: int, request: Request):
+    _cita_propia(request, id_cita)
     return consultar(
         "SELECT * FROM auditoria_cita WHERE id_cita = %s ORDER BY fecha_evento, id_auditoria", (id_cita,)
     )

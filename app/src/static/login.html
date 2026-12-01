@@ -6,11 +6,11 @@
   <title>Acceso · Trazamed</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/trazamed-icono.svg">
   <script>try{var t=localStorage.getItem("trazamed-tema")||(matchMedia("(prefers-color-scheme: dark)").matches?"oscuro":"claro");document.documentElement.dataset.tema=t}catch(e){}</script>
-  <link rel="stylesheet" href="/static/styles.css?v=21">
-  <link rel="stylesheet" href="/static/site.css?v=21">
-  <link rel="stylesheet" href="/static/landing.css?v=21">
-  <link rel="stylesheet" href="/static/estilo.css?v=21">
-  <link rel="stylesheet" href="/static/vidrio.css?v=21">
+  <link rel="stylesheet" href="/static/styles.css?v=25">
+  <link rel="stylesheet" href="/static/site.css?v=25">
+  <link rel="stylesheet" href="/static/landing.css?v=25">
+  <link rel="stylesheet" href="/static/estilo.css?v=25">
+  <link rel="stylesheet" href="/static/vidrio.css?v=25">
 </head>
 <body class="site">
 <div class="acceso">
@@ -62,6 +62,11 @@
 
       <!-- REGISTRO -->
       <form class="form-col oculto" id="fRegistro" novalidate>
+        <div class="fila-doc">
+          <div class="campo"><label for="rTipo">Tipo</label><select id="rTipo"><option>CC</option><option>TI</option><option>CE</option><option>PA</option><option>RC</option></select></div>
+          <div class="campo"><label for="rDoc">Documento de identidad</label><input id="rDoc" inputmode="text" autocomplete="off" placeholder="Sin puntos ni espacios" maxlength="20" required></div>
+        </div>
+        <div class="campo"><label for="rNac">Fecha de nacimiento</label><input id="rNac" type="date" required></div>
         <div class="campo"><label for="rNombre">Nombre completo</label>
           <div class="campo-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg>
             <input id="rNombre" autocomplete="name" placeholder="Ej: Laura Gómez" maxlength="80" required></div></div>
@@ -85,16 +90,22 @@
       </form>
 
       <div class="demo-caja" id="demoCaja">
-        <b><i class="i" data-i="flask"></i> Cuenta de demostración (ficticia)</b>
-        <div class="sub" style="font-size:13.5px">Usuario <code>demo</code> · Contraseña <code>Demo2026!</code><br>Perfil administrador, con datos de prueba.</div>
-        <button class="btn btn-sec" type="button" id="usarDemo">Entrar con la cuenta demo</button>
+        <b><i class="i" data-i="flask"></i> Cuentas de demostración (ficticias)</b>
+        <div class="sub" style="font-size:13.5px">Cada rol ve y puede hacer cosas distintas. Elija uno para entrar:</div>
+        <div class="demo-roles">
+          <button class="btn btn-sec" type="button" data-u="demo" data-c="Demo2026!"><b>Administrador</b><span>Todo, usuarios y auditoría</span></button>
+          <button class="btn btn-sec" type="button" data-u="recepcion" data-c="Recepcion2026!"><b>Recepción</b><span>Agenda y datos del paciente</span></button>
+          <button class="btn btn-sec" type="button" data-u="medico" data-c="Medico2026!"><b>Médico</b><span>Atiende y ve historias</span></button>
+          <button class="btn btn-sec" type="button" data-u="farmacia" data-c="Farmacia2026!"><b>Farmacia</b><span>Fórmulas e inventario, sin historia</span></button>
+          <button class="btn btn-sec" type="button" data-u="paciente" data-c="Paciente2026!"><b>Paciente</b><span>Su portal y su historia</span></button>
+        </div>
       </div>
-      <p class="nota-pie">Las cuentas nuevas son de tipo <b>Operador</b>. Solo los administradores pueden eliminar registros.</p>
+      <p class="nota-pie">Las cuentas nuevas son de <b>Paciente</b>: solo acceden a su propia información. El personal lo crea un administrador.</p>
     </div>
   </section>
 </div>
 
-<script src="/static/iconos.js?v=21"></script>
+<script src="/static/iconos.js?v=25"></script>
 <script>
 (function () {
   var $ = function (s) { return document.querySelector(s); };
@@ -157,22 +168,27 @@
   $("#fRegistro").onsubmit = function (e) {
     e.preventDefault();
     var n = $("#rNombre").value.trim(), u = $("#rUsuario").value.trim().toLowerCase(), m = $("#rEmail").value.trim(), c = $("#rClave").value;
+    var doc = $("#rDoc").value.trim(), nac = $("#rNac").value;
+    if (!/^[A-Za-z0-9]{4,20}$/.test(doc)) return mostrarError("#eRegistro", "Escriba su documento sin puntos ni espacios (4 a 20 caracteres).");
+    if (!nac) return mostrarError("#eRegistro", "Indique su fecha de nacimiento.");
     if (n.length < 2) return mostrarError("#eRegistro", "Escriba su nombre completo.");
     if (!/^[a-z0-9_.]{3,30}$/.test(u)) return mostrarError("#eRegistro", "El usuario debe tener 3 a 30 caracteres: minúsculas, números, punto o guion bajo.");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(m)) return mostrarError("#eRegistro", "Escriba un correo válido.");
     if (c.length < 8) return mostrarError("#eRegistro", "La contraseña debe tener al menos 8 caracteres.");
     if (c !== $("#rClave2").value) return mostrarError("#eRegistro", "Las contraseñas no coinciden.");
     ocupado($("#bRegistro"), true);
-    enviar("/auth/registro", { nombre: n, usuario: u, email: m, clave: c })
+    enviar("/auth/registro", { tipo_documento: $("#rTipo").value, documento: doc, fecha_nacimiento: nac, nombre: n, usuario: u, email: m, clave: c })
       .then(function () { location.href = next; })
       .catch(function (er) { ocupado($("#bRegistro"), false, "Crear mi cuenta"); mostrarError("#eRegistro", er.message); });
   };
 
-  $("#usarDemo").onclick = function () { $("#iUsuario").value = "demo"; $("#iClave").value = "Demo2026!"; $("#fIngreso").requestSubmit(); };
+  Array.prototype.forEach.call(document.querySelectorAll(".demo-roles button"), function (b) {
+    b.onclick = function () { $("#iUsuario").value = b.dataset.u; $("#iClave").value = b.dataset.c; $("#fIngreso").requestSubmit(); };
+  });
   if (params.get("demo")) { $("#iUsuario").value = "demo"; $("#iClave").value = "Demo2026!"; $("#demoCaja").classList.add("resalta"); $("#bIngreso").focus(); }
   else $("#iUsuario").focus();
 })();
 </script>
-<script src="/static/vidrio.js?v=21"></script>
+<script src="/static/vidrio.js?v=25"></script>
 </body>
 </html>

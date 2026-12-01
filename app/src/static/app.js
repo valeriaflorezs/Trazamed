@@ -178,19 +178,21 @@ function descargarCSV(nombre, filas) {
 // ------------------------------------------------------------- catálogos
 const cat = { especialidades: [], medicos: [], pacientes: [], medicamentos: [] };
 async function cargarCatalogos() {
-  const [e, m, p, md] = await Promise.all([api("/especialidades?limit=500"), api("/medicos?limit=500"), api("/pacientes?limit=500"), api("/medicamentos?limit=500")]);
+  const ver = (roles, ruta) => (roles.includes(YO?.rol) ? api(ruta) : Promise.resolve([]));
+  const clinico = ["ADMIN", "RECEPCION", "MEDICO"];
+  const [e, m, p, md] = await Promise.all([ver(clinico, "/especialidades?limit=500"), ver(clinico, "/medicos?limit=500"), ver(clinico, "/pacientes?limit=500"), ver(["ADMIN", "MEDICO", "FARMACIA"], "/medicamentos?limit=500")]);
   Object.assign(cat, { especialidades: e, medicos: m, pacientes: p, medicamentos: md });
 }
 const nombreEsp = (id) => cat.especialidades.find((e) => e.id_especialidad === id)?.nombre || "";
 
 // ------------------------------------------------------------- sesión (usuario autenticado)
 let YO = null;
-const primerNombre = () => esc((YO?.nombre || "").split(" ")[0]);
+const primerNombre = () => esc((YO?.nombre || "").replace(/^(Dr|Dra)\.?\s+/i, "").split(" ")[0]);
 function pintarOperador() {
   const e = $("#operador"); if (!e || !YO) return;
   e.innerHTML = `<button class="usuario-btn" data-a="menu-usuario" aria-haspopup="true" aria-label="Menú de usuario">${avatar(YO.nombre, YO.id, "sm")}<span class="nom">${primerNombre()}</span></button>
     <div class="usuario-menu" role="menu">
-      <div class="quien">${avatar(YO.nombre, YO.id)}<div style="min-width:0"><b style="overflow:hidden;text-overflow:ellipsis">${esc(YO.nombre)}</b><span>${YO.rol === "ADMIN" ? "Administrador" : "Operador"}${YO.demo ? " · cuenta demo" : ""}</span></div></div>
+      <div class="quien">${avatar(YO.nombre, YO.id)}<div style="min-width:0"><b style="overflow:hidden;text-overflow:ellipsis">${esc(YO.nombre)}</b><span>${ROL_ES[YO.rol] || YO.rol}${YO.demo ? " · cuenta demo" : ""}</span></div></div>
       <a href="/" role="menuitem"><span class="i">${ICONO.casa}</span> Página de inicio</a>
       <a href="/docs" target="_blank" rel="noopener" role="menuitem"><span class="i">${ICONO.libro}</span> Documentación de la API</a>
       <a href="#" data-a="salir" role="menuitem"><span class="i">${ICONO.salir}</span> Cerrar sesión</a>
@@ -309,7 +311,8 @@ const vistas = {};
 let vistaActual = "";
 async function navegar() {
   const nombre = (location.hash.slice(1) || "inicio").split("?")[0];
-  const vista = vistas[nombre] ? nombre : "inicio";
+  const vista = vistas[nombre] && (NAV_ROLES[nombre] || []).includes(YO?.rol) ? nombre : "inicio";
+  if (vista !== nombre && location.hash !== "#inicio" && location.hash !== "") { history.replaceState(null, "", "#inicio"); }
   vistaActual = vista;
   $("#modales").innerHTML = ""; $("#sidebar").classList.remove("abierta"); $(".usuario")?.classList.remove("abierto");
   $$("#menu a").forEach((a) => a.classList.toggle("activo", a.dataset.vista === vista));
@@ -321,6 +324,7 @@ async function navegar() {
 window.addEventListener("hashchange", navegar);
 const recargar = () => navegar();
 async function actualizarInsignia() {
+  if (!puede("ADMIN", "FARMACIA")) return;
   try {
     const bajos = await api("/reportes/inventario?solo_bajo=true"), el = $("#ins-stock");
     el.textContent = bajos.length; el.classList.toggle("oculto", !bajos.length);
@@ -523,7 +527,7 @@ function imprimirComprobante(c, consulta) {
 async function verCita(id) {
   const [c, auditoria] = await Promise.all([api(`/citas/${id}`), api(`/citas/${id}/auditoria`)]);
   let consulta = null;
-  if (c.estado === "ATENDIDA") consulta = await api(`/citas/${id}/consulta`).catch(() => null);
+  if (c.estado === "ATENDIDA" && puede("ADMIN", "MEDICO")) consulta = await api(`/citas/${id}/consulta`).catch(() => null);
   const m = abrirModal({
     titulo: `Cita #${c.id_cita} ${badge(c.estado)}`, grande: true,
     cuerpo: `<div class="det-grid">
@@ -843,6 +847,7 @@ const COMANDOS = [
   ["Cambiar tema claro / oscuro", () => alternarTema(), "acc"], ["Ver actividad de la BD", () => $("#dock").classList.toggle("abierto"), "acc"],
 ];
 function abrirPaleta() {
+  if (!puede("ADMIN", "RECEPCION", "MEDICO")) return;
   if ($(".pal")) return;
   const fondo = document.createElement("div"); fondo.className = "modal-fondo";
   fondo.innerHTML = `<div class="pal" role="dialog" aria-label="Paleta de comandos"><input id="pq" placeholder="Busque un paciente, médico, cita o acción…" autocomplete="off"><div class="pal-res" id="pr"></div>
@@ -888,7 +893,7 @@ function abrirPaleta() {
 // ACCIONES (delegación de eventos: sin onclick inline)
 // =====================================================================
 const acciones = {
-  "nueva-cita": () => (location.hash === "#citas" ? nuevaCita() : (location.hash = "#citas", setTimeout(nuevaCita, 350))),
+  "nueva-cita": () => !puede("ADMIN", "RECEPCION") ? null : (location.hash === "#citas" ? nuevaCita() : (location.hash = "#citas", setTimeout(nuevaCita, 350))),
   "nueva-cita-slot": (d) => nuevaCita({ medico: ec.calMedico, fecha: d.fecha, hora: d.hora }),
   "agendar-a": (d) => nuevaCita({ paciente: d.id }),
   "ver-cita": (d) => verCita(d.id), atender: (d) => atenderCita(d.id), cancelar: (d) => cambiarEstado(d.id, "cancelar"), inasistencia: (d) => cambiarEstado(d.id, "inasistencia"),
@@ -934,6 +939,182 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// =====================================================================
+// ROLES: menú, botones y vistas según el rol (el servidor vuelve a validar todo)
+// =====================================================================
+const ROL_ES = { ADMIN: "Administrador", RECEPCION: "Recepción", MEDICO: "Médico", FARMACIA: "Farmacia", PACIENTE: "Paciente" };
+const puede = (...roles) => roles.includes(YO?.rol);
+const NAV_ROLES = {
+  inicio: ["ADMIN", "RECEPCION", "MEDICO", "FARMACIA", "PACIENTE"],
+  citas: ["ADMIN", "RECEPCION", "MEDICO"], pacientes: ["ADMIN", "RECEPCION", "MEDICO"], medicos: ["ADMIN", "RECEPCION", "MEDICO"],
+  inventario: ["ADMIN", "FARMACIA"], reportes: ["ADMIN"], especialidades: ["ADMIN", "RECEPCION", "MEDICO"], laboratorio: ["ADMIN"],
+  usuarios: ["ADMIN"], "mis-citas": ["PACIENTE"], "mi-historia": ["PACIENTE"],
+};
+const ETQ_INICIO = { ADMIN: "Panel", RECEPCION: "Panel", MEDICO: "Mi día", FARMACIA: "Despacho", PACIENTE: "Mi portal" };
+// botones que solo ve el rol que puede usarlos
+const SOLO = {
+  "nueva-cita": ["ADMIN", "RECEPCION"], "nueva-cita-slot": ["ADMIN", "RECEPCION"], "agendar-a": ["ADMIN", "RECEPCION"],
+  atender: ["ADMIN", "MEDICO"], "nuevo-paciente": ["ADMIN", "RECEPCION"], "editar-paciente": ["ADMIN", "RECEPCION"],
+  eliminar: ["ADMIN"], "nuevo-medico": ["ADMIN"], "editar-medico": ["ADMIN"], "nueva-esp": ["ADMIN"], "editar-esp": ["ADMIN"],
+  "nuevo-med": ["ADMIN", "FARMACIA"], "editar-med": ["ADMIN", "FARMACIA"], reabastecer: ["ADMIN", "FARMACIA"],
+};
+function filtrarPorRol() {
+  if (!YO) return;
+  $$("[data-a]").forEach((el) => {
+    const r = SOLO[el.dataset.a]; if (!r || r.includes(YO.rol)) return;
+    if (el.classList.contains("cal-slot")) { el.removeAttribute("data-a"); el.classList.remove("libre"); } else el.remove();
+  });
+  const at = $("#at"); if (at && !puede("ADMIN", "MEDICO")) at.remove();
+}
+function aplicarRol() {
+  $$("#menu a").forEach((a) => { a.hidden = !(NAV_ROLES[a.dataset.vista] || []).includes(YO.rol); });
+  const ini = $('#menu a[data-vista="inicio"] span'); if (ini) ini.textContent = ETQ_INICIO[YO.rol] || "Panel";
+  const ag = $('#menu a[data-vista="citas"] span'); if (ag && YO.rol === "MEDICO") ag.textContent = "Mi agenda";
+  const pa = $('#menu a[data-vista="pacientes"] span'); if (pa && YO.rol === "MEDICO") pa.textContent = "Mis pacientes";
+  const bus = $("#abrirPaleta"); if (bus && !puede("ADMIN", "RECEPCION", "MEDICO")) bus.hidden = true;
+  let pend = 0;
+  new MutationObserver(() => { if (pend) return; pend = requestAnimationFrame(() => { pend = 0; filtrarPorRol(); }); }).observe(document.body, { childList: true, subtree: true });
+}
+const chipRol = (r) => `<span class="rol r-${r}">${ROL_ES[r] || r}</span>`;
+const avisoPrivacidad = (txt) => `<div class="nota" style="margin:0 0 16px">${txt}</div>`;
+
+// ------------------------------------------------------------- inicio por rol
+const inicioGeneral = vistas.inicio;
+vistas.inicio = (el) => ({ MEDICO: inicioMedico, FARMACIA: inicioFarmacia, PACIENTE: inicioPaciente }[YO.rol] || inicioGeneral)(el);
+const saludo = () => { const h = new Date().getHours(); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
+const itemCita = (c, extra = "") => { const d = D(c.fecha_hora); return `<div class="item-cita" ${c.id_cita && puede("ADMIN", "RECEPCION", "MEDICO") ? `data-a="ver-cita" data-id="${c.id_cita}"` : ""}>
+  <div class="fecha-caja"><div class="d">${d.getDate()}</div><div class="m">${MESES[d.getMonth()]}</div></div>
+  <div class="info"><div class="tit">${esc(c.paciente || c.medico)}</div><div class="sub">${relativo(c.fecha_hora)} ${hora(c.fecha_hora)} · ${esc(c.paciente ? (c.motivo || "Sin motivo") : c.especialidad)}</div></div>${extra || badge(c.estado)}</div>`; };
+
+async function inicioMedico(el) {
+  const citas = await api("/citas"), ahora = new Date();
+  const hoy = citas.filter((c) => mismoDia(D(c.fecha_hora), ahora)), pend = hoy.filter((c) => c.estado === "PROGRAMADA");
+  const prox = citas.filter((c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) > finDeHoy());
+  const at = citas.filter((c) => c.estado === "ATENDIDA").length;
+  el.innerHTML = cabecera(`${saludo()}, ${primerNombre()}`, "Su agenda y sus pacientes. Solo ve las citas asignadas a usted.", `<a class="btn" href="#citas">${ICONO.cal} Mi agenda</a>`) + `
+    <div class="bento-kpi">${kpi(ICONO.cal, "var(--pri)", hoy.length, "Citas de hoy", `${pend.length} por atender`)}${kpi(ICONO.ok, "var(--ok)", at, "Consultas atendidas")}${kpi(ICONO.user, "var(--acc)", prox.length, "Próximas citas programadas")}</div>
+    ${avisoPrivacidad("Historia clínica: solo usted puede atender y consultar las historias de sus citas. Cada lectura queda registrada.")}
+    <div class="grid g-eq">
+      <div class="card"><div class="card-cab"><h2>Agenda de hoy</h2></div>${hoy.map((c) => itemCita(c, `<span class="acciones">${badge(c.estado)}${puedeAtender(c) ? `<button class="btn btn-ok btn-chico" data-a="atender" data-id="${c.id_cita}">Atender</button>` : ""}</span>`)).join("") || vacio("Sin citas para hoy")}</div>
+      <div class="card"><div class="card-cab"><h2>Próximas citas</h2><a class="btn btn-texto btn-chico" href="#citas">Ver todas <span class="i">${ICONO.flecha}</span></a></div>${prox.slice(0, 6).map((c) => itemCita(c)).join("") || vacio("Sin citas próximas")}</div>
+    </div>`;
+}
+
+async function inicioFarmacia(el) {
+  const [inv, formulas] = await Promise.all([api("/reportes/inventario"), api("/farmacia/formulas?limit=40")]);
+  const bajos = inv.filter((i) => i.estado_stock === "BAJO"), unid = formulas.reduce((s, f) => s + f.cantidad, 0);
+  el.innerHTML = cabecera(`${saludo()}, ${primerNombre()}`, "Fórmulas médicas por dispensar e inventario.", `<a class="btn" href="#inventario">${ICONO.caja} Inventario</a>`) + `
+    <div class="bento-kpi">${kpi(ICONO.caja, "var(--pri)", inv.length, "Medicamentos en catálogo")}${kpi(ICONO.alerta, bajos.length ? "var(--warn)" : "var(--ok)", bajos.length, "Con stock bajo", bajos.map((b) => esc(b.nombre.split(" ")[0])).join(", ") || "Sin alertas")}${kpi(ICONO.lista, "var(--acc)", unid, "Unidades en fórmulas recientes")}</div>
+    ${avisoPrivacidad("Esta vista <b>no incluye diagnóstico, observaciones ni la historia clínica</b>: Farmacia solo recibe el medicamento, la cantidad y la indicación. El documento se muestra enmascarado.")}
+    <div class="grid g-eq">
+      <div class="card"><div class="card-cab"><h2>Fórmulas recientes</h2></div><div class="tabla-wrap">${formulas.length ? `<table><thead><tr><th>Fecha</th><th>Paciente</th><th>Medicamento</th><th>Cant.</th><th>Indicación</th></tr></thead><tbody>${formulas.map((f) => `<tr><td>${fechaHora(f.fecha_atencion)}</td><td>${esc(f.paciente)}<div class="sub">${esc(f.documento)}</div></td><td><b>${esc(f.medicamento)}</b><div class="sub">${esc(f.presentacion || "")}</div></td><td><b>${f.cantidad}</b></td><td>${esc(f.indicaciones || "—")}</td></tr>`).join("")}</tbody></table>` : vacio("Aún no hay fórmulas")}</div></div>
+      <div class="card"><div class="card-cab"><h2>Reposición necesaria</h2></div>${bajos.map((b) => `<div class="item-cita"><div class="info"><div class="tit">${esc(b.nombre)}</div><div class="sub">Stock ${b.stock} · mínimo ${b.stock_minimo}</div></div><button class="btn btn-ok btn-chico" data-a="reabastecer" data-id="${b.id_medicamento}" data-nom="${esc(b.nombre)}">+ Reabastecer</button></div>`).join("") || vacio("Inventario sin alertas")}</div>
+    </div>`;
+}
+
+async function inicioPaciente(el) {
+  const [ficha, citas, hist] = await Promise.all([api("/portal/yo").catch(() => null), api("/portal/mis-citas").catch(() => []), api("/portal/mi-historia").catch(() => [])]);
+  if (!ficha) { el.innerHTML = cabecera("Mi portal", "") + `<div class="card">${vacio("Su cuenta aún no está vinculada a una ficha de paciente. Solicítelo en recepción.")}</div>`; return; }
+  const prox = citas.filter((c) => c.estado === "PROGRAMADA" && D(c.fecha_hora) >= new Date()).sort((a, b) => D(a.fecha_hora) - D(b.fecha_hora));
+  el.innerHTML = cabecera(`${saludo()}, ${esc(ficha.nombres.split(" ")[0])}`, `${ficha.tipo_documento} ${esc(ficha.documento)} · ${ficha.edad} años`, `<button class="btn" id="agendarYo">${ICONO.mas} Agendar cita</button>`) + `
+    <div class="bento-kpi">${kpi(ICONO.cal, "var(--pri)", prox.length, "Citas próximas")}${kpi(ICONO.ok, "var(--ok)", citas.filter((c) => c.estado === "ATENDIDA").length, "Consultas atendidas")}${kpi(ICONO.libro, "var(--acc)", hist.length, "Registros en mi historia")}</div>
+    ${avisoPrivacidad("Su información médica es privada: solo usted, su médico tratante y el personal autorizado pueden verla.")}
+    <div class="grid g-eq">
+      <div class="card"><div class="card-cab"><h2>Mis próximas citas</h2><a class="btn btn-texto btn-chico" href="#mis-citas">Ver todas <span class="i">${ICONO.flecha}</span></a></div>${prox.slice(0, 5).map((c) => itemCita(c, `<button class="btn btn-sec btn-chico" data-pc="${c.id_cita}">Cancelar</button>`)).join("") || vacio("No tiene citas próximas")}</div>
+      <div class="card"><div class="card-cab"><h2>Última consulta</h2><a class="btn btn-texto btn-chico" href="#mi-historia">Mi historia <span class="i">${ICONO.flecha}</span></a></div>${hist.slice(0, 1).map(bloqueConsulta).join("") || vacio("Aún no tiene consultas")}</div>
+    </div>`;
+  $("#agendarYo").onclick = agendarComoPaciente; enlazarCancelar(el);
+}
+function enlazarCancelar(el) {
+  $$("[data-pc]", el).forEach((b) => (b.onclick = async (ev) => { ev.stopPropagation();
+    if (!confirm("¿Cancelar esta cita?")) return;
+    try { await api(`/portal/citas/${b.dataset.pc}/cancelar`, { method: "POST" }); toast("Cita cancelada"); recargar(); } catch (e) { toast(e.message, "error"); } }));
+}
+const bloqueConsulta = (c) => `<div class="consulta-bloque"><div class="sub">${fechaHora(c.fecha_atencion)} · ${esc(c.medico)} · ${esc(c.especialidad)}</div>
+  <p style="margin:8px 0 4px"><b>Diagnóstico:</b> ${esc(c.diagnostico)}</p>${c.observaciones ? `<p style="margin:0 0 8px"><b>Observaciones:</b> ${esc(c.observaciones)}</p>` : ""}
+  ${c.formula?.length ? `<table><thead><tr><th>Medicamento</th><th>Cant.</th><th>Indicación</th></tr></thead><tbody>${c.formula.map((f) => `<tr><td>${esc(f.nombre)}</td><td>${f.cantidad}</td><td>${esc(f.indicaciones || "—")}</td></tr>`).join("")}</tbody></table>` : `<div class="sub">Sin medicamentos formulados</div>`}</div>`;
+
+vistas["mis-citas"] = async (el) => {
+  const citas = await api("/portal/mis-citas");
+  el.innerHTML = cabecera("Mis citas", "Historial y citas programadas", `<button class="btn" id="agendarYo">${ICONO.mas} Agendar cita</button>`) + `<div class="card"><div class="tabla-wrap">${citas.length ? `<table><thead><tr><th>Fecha</th><th>Médico</th><th>Motivo</th><th>Estado</th><th></th></tr></thead><tbody>${citas.map((c) => `<tr><td>${fechaHora(c.fecha_hora)}</td><td>${esc(c.medico)}<div class="sub">${esc(c.especialidad)}</div></td><td>${esc(c.motivo || "—")}</td><td>${badge(c.estado)}</td><td>${c.estado === "PROGRAMADA" && D(c.fecha_hora) > new Date() ? `<button class="btn btn-sec btn-chico" data-pc="${c.id_cita}">Cancelar</button>` : ""}</td></tr>`).join("")}</tbody></table>` : vacio("Aún no tiene citas")}</div></div>`;
+  $("#agendarYo").onclick = agendarComoPaciente; enlazarCancelar(el);
+};
+vistas["mi-historia"] = async (el) => {
+  const hist = await api("/portal/mi-historia");
+  el.innerHTML = cabecera("Mi historia clínica", "Diagnósticos y fórmulas de sus consultas") + avisoPrivacidad("Este registro es confidencial. Cada vez que se consulta, queda anotado en la auditoría de accesos.") +
+    (hist.map((c) => `<div class="card" style="margin-bottom:14px">${bloqueConsulta(c)}</div>`).join("") || `<div class="card">${vacio("Todavía no tiene consultas registradas")}</div>`);
+};
+
+async function agendarComoPaciente() {
+  const dir = await api("/portal/directorio");
+  const m = abrirModal({ titulo: "Agendar cita", grande: true,
+    cuerpo: `<div class="form-grid"><div class="campo ancho"><label>Médico *</label><select id="pMed">${dir.map((d) => `<option value="${d.id_medico}">${esc(d.medico)} · ${esc(d.especialidad)} (${dinero(d.valor_consulta)})</option>`).join("")}</select></div>
+      <div class="campo"><label>Fecha *</label><input type="date" id="pFecha" min="${iso(new Date())}" value="${iso(sumarDias(new Date(), 1))}"></div>
+      <div class="campo ancho"><label>Horarios disponibles</label><div id="pSlots" class="turnos"></div></div>
+      <div class="campo ancho"><label>Motivo de consulta</label><input id="pMotivo" placeholder="Ej: control, dolor de cabeza…"></div></div>`,
+    pie: `<button class="btn btn-sec" data-cerrar>Cancelar</button><button class="btn" id="pOk" disabled>Confirmar cita</button>` });
+  let elegido = null;
+  const cargar = async () => {
+    elegido = null; $("#pOk", m).disabled = true; $("#pSlots", m).innerHTML = '<span class="sub">Buscando…</span>';
+    try {
+      const r = await api(`/medicos/${$("#pMed", m).value}/turnos-libres?fecha=${$("#pFecha", m).value}`);
+      $("#pSlots", m).innerHTML = r.turnos.map((t) => `<button type="button" class="turno" data-t="${t}">${hora(t)}</button>`).join("") || '<span class="sub">Sin turnos libres ese día</span>';
+      $$("#pSlots .turno", m).forEach((b) => (b.onclick = () => { elegido = b.dataset.t; $$("#pSlots .turno", m).forEach((x) => x.classList.toggle("sel", x === b)); $("#pOk", m).disabled = false; }));
+    } catch (e) { $("#pSlots", m).innerHTML = `<span class="sub">${esc(e.message)}</span>`; }
+  };
+  $("#pMed", m).onchange = cargar; $("#pFecha", m).onchange = cargar; cargar();
+  $("#pOk", m).onclick = async () => {
+    try { await api("/portal/agendar", { method: "POST", body: { id_medico: Number($("#pMed", m).value), fecha_hora: elegido, motivo: $("#pMotivo", m).value || null } });
+      m.cerrar(); toast("Cita agendada", "ok", OBJ("sp", "sp_agendar_cita")); recargar(); } catch (e) { toast(e.message, "error"); }
+  };
+}
+
+// ------------------------------------------------------------- administración de usuarios
+let filtroAcc = "";
+vistas.usuarios = async (el) => {
+  const [us, mat, acc] = await Promise.all([api("/usuarios"), api("/usuarios/matriz"), api("/usuarios/accesos?limit=120" + (filtroAcc ? `&accion=${filtroAcc}` : "")), cargarCatalogos()]);
+  const porRol = Object.keys(mat.roles).map((r) => ({ r, n: us.filter((u) => u.rol === r && u.activo).length }));
+  const ACC = { LOGIN: "Inicio de sesión", LOGIN_FALLIDO: "Intento fallido", LOGIN_BLOQUEADO: "Cuenta bloqueada", ACCESO_DENEGADO: "Acceso denegado", LECTURA_HISTORIA: "Lectura de historia", CAMBIO_ROL: "Cambio de rol", CAMBIO_ESTADO: "Cambio de estado", USUARIO_CREADO: "Usuario creado", REGISTRO: "Registro" };
+  const tono = { ACCESO_DENEGADO: "err", LOGIN_FALLIDO: "warn", LOGIN_BLOQUEADO: "err", LECTURA_HISTORIA: "acc", CAMBIO_ROL: "pri", CAMBIO_ESTADO: "pri" };
+  el.innerHTML = cabecera("Usuarios y roles", "Quién tiene acceso, con qué permisos y qué hizo con la información", `<button class="btn" data-a="nuevo-usuario">${ICONO.mas} Nuevo usuario</button>`) + `
+    <div class="bento-kpi">${kpi(ICONO.user, "var(--pri)", us.filter((u) => u.activo).length, "Usuarios activos", `${us.length} cuentas en total`)}<div class="card"><div class="kpi-lab" style="margin-bottom:8px">Activos por rol</div><div style="display:flex;flex-wrap:wrap;gap:8px">${porRol.map((x) => `${chipRol(x.r)} <b>${x.n}</b>`).join(" &nbsp; ")}</div></div></div>
+    <div class="card"><div class="card-cab"><h2>Usuarios</h2></div><div class="tabla-wrap"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Vinculado a</th><th>Último ingreso</th><th>Estado</th></tr></thead><tbody>${us.map((u) => `<tr>
+      <td><b>${esc(u.nombre)}</b><div class="sub">${esc(u.usuario)} · ${esc(u.email)}${u.es_demo ? " · demo" : ""}</div></td>
+      <td><select data-rol="${u.id_usuario}" aria-label="Rol de ${esc(u.usuario)}">${Object.entries(mat.roles).map(([k, v]) => `<option value="${k}" ${k === u.rol ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+      <td>${esc(u.medico || u.paciente || "—")}</td><td>${u.ultimo_ingreso ? fechaHora(u.ultimo_ingreso) : "Nunca"}</td>
+      <td><button class="btn btn-chico ${u.activo ? "btn-sec" : "btn-ok"}" data-act="${u.id_usuario}" data-val="${u.activo ? 0 : 1}">${u.activo ? "Desactivar" : "Activar"}</button></td></tr>`).join("")}</tbody></table></div></div>
+    <div class="card"><div class="card-cab"><h2>Matriz de permisos por rol</h2></div><div class="tabla-wrap"><table class="matriz"><thead><tr><th>Módulo</th>${Object.entries(mat.roles).map(([k, v]) => `<th>${v}</th>`).join("")}</tr></thead><tbody>${mat.matriz.map((f) => `<tr><td><b>${esc(f.modulo)}</b></td>${Object.keys(mat.roles).map((k) => { const p = f.permisos[k]; return `<td class="${p === "—" ? "no" : "si"}">${esc(p)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+      <p class="sub" style="margin:10px 0 0">El servidor valida cada petición contra esta matriz y niega por defecto lo que no está permitido. Un médico solo ve sus citas y un paciente solo lo suyo.</p></div>
+    <div class="card"><div class="card-cab"><h2>Registro de accesos y seguridad</h2><div class="tabs">${[["", "Todo"], ["ACCESO_DENEGADO", "Denegados"], ["LECTURA_HISTORIA", "Historia clínica"], ["CAMBIO_ROL", "Cambios de rol"], ["LOGIN_FALLIDO", "Fallidos"]].map(([k, t]) => `<button class="${filtroAcc === k ? "activo" : ""}" data-fa="${k}">${t}</button>`).join("")}</div></div>
+      <div class="linea">${acc.map((a) => `<div class="evento"><b>${fechaHora(a.fecha)}</b> <span class="rol r-${a.rol || "NADA"}" style="--c:var(--${tono[a.accion] || "txt"})">${esc(ACC[a.accion] || a.accion)}</span>
+        <div class="sub">${esc(a.usuario || "—")}${a.rol ? ` (${ROL_ES[a.rol] || a.rol})` : ""} · ${esc(a.detalle || "")}${a.ip ? ` · ${esc(a.ip)}` : ""}</div></div>`).join("") || vacio("Sin eventos")}</div></div>`;
+  $$("[data-rol]", el).forEach((s) => (s.onchange = () => cambiarRol(Number(s.dataset.rol), s.value, us.find((u) => u.id_usuario === Number(s.dataset.rol)), recargar)));
+  $$("[data-act]", el).forEach((b) => (b.onclick = async () => { try { await api(`/usuarios/${b.dataset.act}`, { method: "PATCH", body: { activo: b.dataset.val === "1" } }); toast(b.dataset.val === "1" ? "Cuenta activada" : "Cuenta desactivada"); recargar(); } catch (e) { toast(e.message, "error"); } }));
+  $$("[data-fa]", el).forEach((b) => (b.onclick = () => { filtroAcc = b.dataset.fa; recargar(); }));
+};
+function opcionesVinculo(rol) {
+  return rol === "MEDICO" ? cat.medicos.map((m) => [m.id_medico, `${m.nombres} ${m.apellidos}`]) : cat.pacientes.map((p) => [p.id_paciente, `${p.nombres} ${p.apellidos} · ${p.documento}`]);
+}
+async function cambiarRol(id, rol, u, despues) {
+  const enviar = async (extra = {}) => { try { await api(`/usuarios/${id}`, { method: "PATCH", body: { rol, ...extra } }); toast(`Rol de ${u.usuario}: ${ROL_ES[rol]}`); } catch (e) { toast(e.message, "error"); } despues(); };
+  if (rol === "MEDICO" || rol === "PACIENTE") {
+    const campo = rol === "MEDICO" ? "id_medico" : "id_paciente";
+    formulario({ titulo: `Vincular ${u.usuario} como ${ROL_ES[rol].toLowerCase()}`, campos: [{ n: "v", l: rol === "MEDICO" ? "Médico" : "Paciente", tipo: "select", req: true, ancho: true, opciones: opcionesVinculo(rol) }],
+      guardar: async (v) => { await enviar({ [campo]: Number(v.v) }); } });
+    return;
+  }
+  await enviar();
+}
+acciones["nuevo-usuario"] = () => formulario({ titulo: "Nuevo usuario", campos: [
+  { n: "nombre", l: "Nombre completo", req: true, ancho: true }, { n: "usuario", l: "Usuario", req: true }, { n: "email", l: "Correo", tipo: "email", req: true },
+  { n: "clave", l: "Contraseña (mín. 8)", tipo: "password", req: true },
+  { n: "rol", l: "Rol", tipo: "select", req: true, opciones: Object.entries(ROL_ES) },
+  { n: "id_medico", l: "Médico (si el rol es Médico)", tipo: "select", opciones: opcionesVinculo("MEDICO") },
+  { n: "id_paciente", l: "Paciente (si el rol es Paciente)", tipo: "select", opciones: opcionesVinculo("PACIENTE") }],
+  guardar: async (v) => { const body = { ...v, id_medico: v.id_medico ? Number(v.id_medico) : null, id_paciente: v.id_paciente ? Number(v.id_paciente) : null };
+    await api("/usuarios", { method: "POST", body }); toast("Usuario creado"); recargar(); } });
+
+
 // ------------------------------------------------------------- arranque
 async function verificarBD() {
   try { await api("/health"); BD_OK = true; } catch { BD_OK = false; }
@@ -950,5 +1131,6 @@ verificarBD(); setInterval(verificarBD, 30000);
     YO = await r.json();
   } catch { location.href = "/login?next=/app"; return; }
   pintarOperador();
+  aplicarRol();
   navegar();
 })();

@@ -67,10 +67,26 @@ Luego abra:
 ### Acceso de usuarios
 
 La landing es pública. El panel y la API exigen sesión: `/login` permite **ingresar** o **crear cuenta**
-(contraseñas con PBKDF2-SHA256, cookie `HttpOnly` firmada, límite de intentos). Hay una cuenta ficticia de
-demostración: usuario `demo`, contraseña `Demo2026!` (rol ADMIN). Las cuentas nuevas son OPERADOR y no pueden
-eliminar registros. El nombre del usuario queda en la auditoría de cada cita (`auditoria_cita.usuario_app`).
-En producción defina `SECRET_KEY`. La tabla `usuario` se crea sola (`sql/07_usuarios.sql`).
+(contraseñas con PBKDF2-SHA256, cookie `HttpOnly` firmada, límite de intentos). El nombre del usuario queda en
+la auditoría de cada cita (`auditoria_cita.usuario_app`). En producción defina `SECRET_KEY`.
+
+**Roles y permisos (RBAC).** La matriz está en `app/src/permisos.py`; el servidor niega por defecto lo que no
+está permitido y revisa el rol en la base de datos en cada petición (un cambio de rol o una cuenta desactivada
+surten efecto de inmediato). Los datos sensibles se separan por rol: la historia clínica solo la leen el médico
+tratante y el propio paciente, y Farmacia recibe únicamente medicamento, cantidad e indicación.
+
+| Rol | Cuenta demo | Contraseña | Qué puede hacer |
+|---|---|---|---|
+| Administrador | `demo` | `Demo2026!` | Todo: usuarios, roles, matriz de permisos, auditoría de accesos |
+| Recepción | `recepcion` | `Recepcion2026!` | Agenda y datos del paciente; sin historia clínica ni inventario |
+| Médico | `medico` | `Medico2026!` | Sus citas y pacientes, atender y formular, historia de sus consultas |
+| Farmacia | `farmacia` | `Farmacia2026!` | Inventario y fórmulas por dispensar (sin diagnóstico ni datos clínicos) |
+| Paciente | `paciente` | `Paciente2026!` | Su portal: agendar, cancelar y ver su propia historia |
+
+Quien se registra en `/login` queda como **Paciente** (se vincula por documento y fecha de nacimiento). El personal
+lo crea un administrador en la vista **Usuarios**. La auditoría de accesos (`auditoria_acceso`) registra inicios de
+sesión, intentos fallidos, accesos denegados, lecturas de historia clínica y cambios de rol. La tabla `usuario` y
+`auditoria_acceso` se crean solas (`sql/07_usuarios.sql`).
 
 ### Interfaz web
 

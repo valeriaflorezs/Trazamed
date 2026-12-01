@@ -2,7 +2,7 @@
 
 * Contraseñas: PBKDF2-HMAC-SHA256 con sal aleatoria (biblioteca estándar).
 * Sesión: cookie HttpOnly firmada con HMAC (SECRET_KEY), sin estado en el servidor.
-* Roles: ADMIN (puede eliminar registros) y OPERADOR (el que se crea al registrarse).
+* Roles: ADMIN, RECEPCION, MEDICO, FARMACIA y PACIENTE (el que se crea al registrarse). Ver permisos.py.
 * Protección básica contra fuerza bruta (límite de intentos por IP y usuario).
 """
 import base64
@@ -14,7 +14,8 @@ import os
 import re
 import secrets
 import time
-from typing import Optional
+from datetime import date
+from typing import Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
@@ -105,6 +106,9 @@ def _ip(request: Request) -> str:
 
 # ------------------------------------------------------------------ modelos
 class Registro(BaseModel):
+    tipo_documento: Literal["CC", "TI", "CE", "PA", "RC"] = "CC"
+    documento: str = Field(pattern=r"^[A-Za-z0-9]{4,20}$", description="Documento de identidad del paciente")
+    fecha_nacimiento: date
     nombre: str = Field(min_length=2, max_length=80)
     usuario: str = Field(pattern=r"^[a-z0-9_.]{3,30}$", description="3-30 caracteres: minúsculas, números, punto o guion bajo")
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$", max_length=120)
@@ -126,16 +130,49 @@ CREATE TABLE IF NOT EXISTS usuario (
     nombre         VARCHAR(80)  NOT NULL,
     email          VARCHAR(120) NOT NULL UNIQUE,
     clave_hash     TEXT         NOT NULL,
-    rol            VARCHAR(10)  NOT NULL DEFAULT 'OPERADOR' CHECK (rol IN ('ADMIN', 'OPERADOR')),
+    rol            VARCHAR(10)  NOT NULL DEFAULT 'PACIENTE',
     es_demo        BOOLEAN      NOT NULL DEFAULT FALSE,
     fecha_registro TIMESTAMP    NOT NULL DEFAULT now(),
-    ultimo_ingreso TIMESTAMP
+    ultimo_ingreso TIMESTAMP,
+    activo         BOOLEAN      NOT NULL DEFAULT TRUE,
+    id_medico      INT          REFERENCES medico (id_medico) ON DELETE SET NULL,
+    id_paciente    INT          REFERENCES paciente (id_paciente) ON DELETE SET NULL
 )"""  # mismo DDL que sql/07_usuarios.sql (la imagen de la API no incluye la carpeta sql en docker-compose)
+
+DDL_ROLES = """
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS id_medico INT REFERENCES medico (id_medico) ON DELETE SET NULL;
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS id_paciente INT REFERENCES paciente (id_paciente) ON DELETE SET NULL;
+ALTER TABLE usuario DROP CONSTRAINT IF EXISTS usuario_rol_check;
+UPDATE usuario SET rol = 'RECEPCION' WHERE rol = 'OPERADOR';
+ALTER TABLE usuario ADD CONSTRAINT usuario_rol_check CHECK (rol IN ('ADMIN', 'RECEPCION', 'MEDICO', 'FARMACIA', 'PACIENTE'));
+CREATE TABLE IF NOT EXISTS auditoria_acceso (
+    id_evento  SERIAL       PRIMARY KEY,
+    fecha      TIMESTAMP    NOT NULL DEFAULT now(),
+    usuario    VARCHAR(80),
+    rol        VARCHAR(10),
+    accion     VARCHAR(40)  NOT NULL,
+    detalle    VARCHAR(300),
+    ip         VARCHAR(60)
+);
+CREATE INDEX IF NOT EXISTS ix_auditoria_acceso_fecha ON auditoria_acceso (fecha DESC);
+"""
+
+# cuentas de demostración: (usuario, nombre, clave, rol, vínculo)
+DEMOS = [
+    ("recepcion", "Laura Gómez", "Recepcion2026!", "RECEPCION", None),
+    ("medico", "Dr. Andrés Rojas", "Medico2026!", "MEDICO", "medico"),
+    ("farmacia", "Mateo Quintero", "Farmacia2026!", "FARMACIA", None),
+    ("paciente", "Paciente Demo", "Paciente2026!", "PACIENTE", "paciente"),
+]
 
 
 def asegurar_usuarios() -> None:
-    """Crea la tabla `usuario` si falta (también en bases ya existentes) y el usuario ficticio de demostración."""
+    """Crea/actualiza las tablas de acceso (también en bases ya existentes) y las cuentas de demostración."""
     ejecutar(DDL_USUARIO)
+    for sentencia in DDL_ROLES.split(";\n"):
+        if sentencia.strip():
+            ejecutar(sentencia)
     if not consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (DEMO_USUARIO,)):
         ejecutar(
             "INSERT INTO usuario (usuario, nombre, email, clave_hash, rol, es_demo) VALUES (%s, %s, %s, %s, 'ADMIN', TRUE)",
@@ -143,21 +180,71 @@ def asegurar_usuarios() -> None:
         )
     else:
         ejecutar("UPDATE usuario SET nombre = 'Camila Demo', email = 'demo@trazamed.demo' WHERE usuario = %s AND es_demo", (DEMO_USUARIO,))
+    ejecutar("DELETE FROM usuario WHERE usuario = 'auxiliar'")  # cuenta de una versión anterior
+    med = consultar_uno("SELECT id_medico, nombres || ' ' || apellidos AS n FROM medico WHERE activo ORDER BY id_medico LIMIT 1")
+    pac = consultar_uno("SELECT id_paciente, nombres || ' ' || apellidos AS n FROM paciente ORDER BY id_paciente LIMIT 1")
+    for usuario, nombre, clave, rol, vinculo in DEMOS:
+        id_med = med["id_medico"] if vinculo == "medico" and med else None
+        id_pac = pac["id_paciente"] if vinculo == "paciente" and pac else None
+        if vinculo == "medico" and med:
+            nombre = "Dr. " + med["n"]
+        if vinculo == "paciente" and pac:
+            nombre = pac["n"]
+        if not consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (usuario,)):
+            ejecutar(
+                """INSERT INTO usuario (usuario, nombre, email, clave_hash, rol, es_demo, id_medico, id_paciente)
+                   VALUES (%s, %s, %s, %s, %s, TRUE, %s, %s)""",
+                (usuario, nombre, f"{usuario}@trazamed.demo", hashear(clave), rol, id_med, id_pac),
+            )
+        else:
+            ejecutar("UPDATE usuario SET nombre = %s, rol = %s, id_medico = %s, id_paciente = %s, activo = TRUE WHERE usuario = %s",
+                     (nombre, rol, id_med, id_pac, usuario))
+
+
+def usuario_vigente(id_usuario: int) -> Optional[dict]:
+    """Datos actuales del usuario en la BD (el rol y el estado se revisan en cada petición)."""
+    return consultar_uno(
+        "SELECT id_usuario, usuario, nombre, rol, es_demo, activo, id_medico, id_paciente FROM usuario WHERE id_usuario = %s",
+        (id_usuario,),
+    )
+
+
+def registrar_acceso(usuario: Optional[str], rol: Optional[str], accion: str, detalle: str = "", ip: str = "") -> None:
+    try:
+        ejecutar("INSERT INTO auditoria_acceso (usuario, rol, accion, detalle, ip) VALUES (%s, %s, %s, %s, %s)",
+                 (usuario, rol, accion, detalle[:300], ip[:60]))
+    except Exception:  # la auditoría de accesos nunca debe tumbar una petición
+        log.exception("No se pudo registrar el evento de acceso")
 
 
 # ------------------------------------------------------------------ endpoints
-@router.post("/registro", status_code=201, summary="Crear cuenta (rol OPERADOR)")
+@router.post("/registro", status_code=201, summary="Crear cuenta de paciente")
 def registro(datos: Registro, request: Request, response: Response):
     _limitar("reg:" + _ip(request), 10, 3600)
     if consultar_uno("SELECT 1 FROM usuario WHERE usuario = %s", (datos.usuario,)):
         raise HTTPException(409, "Ese nombre de usuario ya está en uso")
     if consultar_uno("SELECT 1 FROM usuario WHERE lower(email) = lower(%s)", (datos.email,)):
         raise HTTPException(409, "Ya existe una cuenta con ese correo")
+    # Se vincula con la ficha del paciente (mismo documento y fecha de nacimiento) o se crea una nueva.
+    pac = consultar_uno("SELECT * FROM paciente WHERE tipo_documento = %s AND documento = %s", (datos.tipo_documento, datos.documento))
+    if pac:
+        if pac["fecha_nacimiento"] != datos.fecha_nacimiento:
+            raise HTTPException(400, "El documento ya existe y la fecha de nacimiento no coincide")
+        if consultar_uno("SELECT 1 FROM usuario WHERE id_paciente = %s", (pac["id_paciente"],)):
+            raise HTTPException(409, "Ese paciente ya tiene una cuenta")
+    else:
+        partes = datos.nombre.strip().split(" ", 1)
+        pac = consultar_uno(
+            """INSERT INTO paciente (tipo_documento, documento, nombres, apellidos, fecha_nacimiento, email)
+               VALUES (%s, %s, %s, %s, %s, %s) RETURNING *""",
+            (datos.tipo_documento, datos.documento, partes[0], partes[1] if len(partes) > 1 else "-", datos.fecha_nacimiento, datos.email.strip().lower()),
+        )
     u = consultar_uno(
-        """INSERT INTO usuario (usuario, nombre, email, clave_hash, ultimo_ingreso)
-           VALUES (%s, %s, %s, %s, now()) RETURNING *""",
-        (datos.usuario, datos.nombre.strip(), datos.email.strip().lower(), hashear(datos.clave)),
+        """INSERT INTO usuario (usuario, nombre, email, clave_hash, rol, id_paciente, ultimo_ingreso)
+           VALUES (%s, %s, %s, %s, 'PACIENTE', %s, now()) RETURNING *""",
+        (datos.usuario, datos.nombre.strip(), datos.email.strip().lower(), hashear(datos.clave), pac["id_paciente"]),
     )
+    registrar_acceso(u["nombre"], "PACIENTE", "REGISTRO", "Cuenta de paciente creada", _ip(request))
     return _abrir_sesion(request, response, u, datos.recordar)
 
 
@@ -168,9 +255,14 @@ def login(datos: Ingreso, request: Request, response: Response):
     u = consultar_uno("SELECT * FROM usuario WHERE usuario = %s OR lower(email) = %s", (nombre, nombre))
     ok = verificar(datos.clave, u["clave_hash"] if u else HASH_FALSO)
     if not (u and ok):
+        registrar_acceso(nombre, None, "LOGIN_FALLIDO", "Usuario o contraseña incorrectos", _ip(request))
         raise HTTPException(401, "Usuario o contraseña incorrectos")
+    if not u["activo"]:
+        registrar_acceso(u["nombre"], u["rol"], "LOGIN_BLOQUEADO", "Cuenta desactivada", _ip(request))
+        raise HTTPException(403, "Su cuenta está desactivada. Comuníquese con el administrador.")
     ejecutar("UPDATE usuario SET ultimo_ingreso = now() WHERE id_usuario = %s", (u["id_usuario"],))
     _intentos.pop(f"login:{_ip(request)}:{nombre}", None)
+    registrar_acceso(u["nombre"], u["rol"], "LOGIN", "Inicio de sesión", _ip(request))
     return _abrir_sesion(request, response, u, datos.recordar)
 
 
@@ -180,12 +272,16 @@ def logout(response: Response):
     return {"ok": True}
 
 
-@router.get("/yo", summary="Usuario de la sesión actual")
+@router.get("/yo", summary="Usuario de la sesión actual (rol vigente en la BD)")
 def yo(request: Request):
     s = leer_sesion(request)
     if not s:
         raise HTTPException(401, "Sin sesión")
-    return {k: s[k] for k in ("id", "usuario", "nombre", "rol", "demo")}
+    u = usuario_vigente(s["id"])
+    if not u or not u["activo"]:
+        raise HTTPException(401, "Sesión no válida")
+    return {"id": u["id_usuario"], "usuario": u["usuario"], "nombre": u["nombre"], "rol": u["rol"], "demo": u["es_demo"],
+            "id_medico": u["id_medico"], "id_paciente": u["id_paciente"]}
 
 
 @router.get("/estadisticas", summary="Cifras públicas para la página de inicio")

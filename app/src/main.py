@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth
+from . import auth, permisos, roles_api
 from .db import consultar_uno, inicializar_esquema, pool, usuario_ctx
 from .routers import todos
 
@@ -45,7 +45,7 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
-for router in todos:
+for router in [*todos, roles_api.usuarios, roles_api.farmacia, roles_api.portal]:
     app.include_router(router)
 
 # --------------------------------------------------------------- control de acceso
@@ -57,6 +57,11 @@ PUBLICAS_PREFIJO = ("/static/", "/auth/")
 async def control_acceso(request: Request, call_next):
     ruta = request.url.path
     sesion = auth.leer_sesion(request)
+    if sesion and not ruta.startswith(("/static/", "/health", "/favicon.ico")):
+        # El rol y el estado se leen de la BD en cada petición: un cambio de rol o una cuenta
+        # desactivada surten efecto de inmediato, sin esperar a que caduque la cookie.
+        u = auth.usuario_vigente(sesion["id"])
+        sesion = {**sesion, "rol": u["rol"], "nombre": u["nombre"], "id_medico": u["id_medico"], "id_paciente": u["id_paciente"]} if u and u["activo"] else None
     request.state.sesion = sesion
     # El operador que queda en la auditoría es el de la sesión (no se puede falsificar desde el cliente).
     usuario_ctx.set(sesion["nombre"] if sesion else None)
@@ -70,8 +75,15 @@ async def control_acceso(request: Request, call_next):
         if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
             return RedirectResponse(f"/login?next={quote(ruta)}", status_code=302)
         return JSONResponse({"detail": "Debe iniciar sesión"}, status_code=401)
-    if request.method == "DELETE" and sesion.get("rol") != "ADMIN":
+    rol, metodo = sesion.get("rol"), request.method
+    if metodo == "DELETE" and rol != "ADMIN":
+        auth.registrar_acceso(sesion["nombre"], rol, "ACCESO_DENEGADO", f"{metodo} {ruta}", auth._ip(request))
         return JSONResponse({"detail": "Solo un administrador puede eliminar registros"}, status_code=403)
+    if ruta not in ("/app",) and not permisos.permitido(rol, metodo, ruta):
+        auth.registrar_acceso(sesion["nombre"], rol, "ACCESO_DENEGADO", f"{metodo} {ruta}", auth._ip(request))
+        return JSONResponse({"detail": f"Su rol ({permisos.ROLES.get(rol, rol)}) no tiene permiso para esta operación"}, status_code=403)
+    if metodo == "GET" and (ruta.endswith("/consulta") or ruta == "/portal/mi-historia"):
+        auth.registrar_acceso(sesion["nombre"], rol, "LECTURA_HISTORIA", f"GET {ruta}", auth._ip(request))
     return await call_next(request)
 
 
