@@ -170,3 +170,13 @@ input, select, textarea { background: rgba(255,255,255,.7) !important; }
   .menu a { min-height: 46px; display: flex; align-items: center; gap: 10px; white-space: nowrap; flex: 1 1 100%; }
   .menu a[hidden] { display: none !important; }
 }
+
+/* barra superior: sin caja de vidrio dentro de la barra y logo por encima del reflejo */
+.topnav-in > .marca, .topnav-in > .top-acc, .site-top .wrap > * { position: relative; z-index: 1; }
+@media (min-width: 961px) {
+  .topnav-in > .menu { position: relative; z-index: 1; }
+  .menu-lista { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+/* barra superior con fondo más sólido para que el logo conserve contraste */
+.topnav-in { background: linear-gradient(135deg, rgba(255,255,255,.9), rgba(241,245,255,.82)) !important; }
+:root[data-tema="oscuro"] .topnav-in { background: linear-gradient(135deg, rgba(14,21,48,.92), rgba(20,28,64,.86)) !important; }
