@@ -160,7 +160,7 @@ sigec/
 └── docs/
     ├── diagrama_er.png / .md       # diagrama ER (imagen y Mermaid)
     ├── arquitectura.png
-    ├── Documento_Tecnico_SIGEC.docx  # documento entregable (≤ 5 páginas)
+    ├── Trazamed_Documento_Entregable.docx  # documento entregable (≤ 5 páginas)
     ├── documento_tecnico.md        # fuente del documento
     ├── guion_demo.md               # pasos de la demo en vivo
     └── generar_diagramas.py, md_a_docx.py  # regeneran las imágenes y el .docx

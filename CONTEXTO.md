@@ -16,7 +16,7 @@
 | Triggers justificados | 2 | 3 | `sql/05_triggers.sql` |
 | Datos de prueba | seed | 20 pacientes, 8 médicos, 29 citas | `sql/06_seed.sql` |
 | README | sí | sí | `README.md` |
-| Documento (máx. 5 páginas) | sí | Word con diagramas | `docs/Documento_Tecnico_SIGEC.docx` |
+| Documento (máx. 5 páginas) | sí | Word con diagramas | `docs/Trazamed_Documento_Entregable.docx` |
 | Demo en vivo | sí | interfaz web + guion | `http://localhost:8000`, `docs/guion_demo.md` |
 
 Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de la API.
@@ -42,7 +42,7 @@ Extra: **interfaz web** propia (`app/src/static/`), servida por el contenedor de
 1. **Subir a GitHub:** crear un repositorio vacío y ejecutar
    `git remote add origin https://github.com/USUARIO/sigec.git` y luego `git push -u origin main`.
 2. **Revisar los nombres del equipo** (Andrés Parejo, Valeria Flórez, Sara Ibañez, Víctor Mendoza y Santiago Molina) en `README.md` y en el documento Word
-   (o en `docs/documento_tecnico.md`, y después regenerar el .docx con `python docs/md_a_docx.py docs/documento_tecnico.md docs/Documento_Tecnico_SIGEC.docx`).
+   (el documento entregable es `docs/Trazamed_Documento_Entregable.docx`; `docs/documento_tecnico.md` es el texto base anterior y no se regenera solo).
 3. **Agregar las lecciones aprendidas propias** en la sección 7 del documento.
 4. **Ensayar la demo** con `docs/guion_demo.md`. Repartición sugerida para la sustentación:
 
