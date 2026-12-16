@@ -1,228 +1,168 @@
-# Trazamed: trazabilidad clínica integral
+# Trazamed: end-to-end clinical traceability
 
-> Antes llamado SIGEC. Por compatibilidad conservan ese nombre técnico el repositorio, los contenedores (`sigec_api`, `sigec_db`) y la base de datos `sigec`.
+**English** · [Español](README.es.md)
 
-Proyecto final de **Bases de Datos** (Universidad del Norte, curso 2424).
+> Formerly called SIGEC. For compatibility, the containers (`sigec_api`, `sigec_db`) and the database (`sigec`) keep that technical name.
 
-> Lea primero [CONTEXTO.md](CONTEXTO.md): requisitos cubiertos, cómo ejecutarlo y pendientes.
+**Live app (Railway):** <https://trazamed.up.railway.app>
 
-Trazamed gestiona pacientes, médicos, horarios, citas, consultas, fórmulas médicas,
-inventario de medicamentos y pagos de una clínica. Las reglas de negocio viven
-en **PostgreSQL** (funciones, procedimientos almacenados, vistas y triggers) y
-se exponen con una **API REST en FastAPI**. Todo corre en contenedores
-orquestados con **docker-compose**.
+Trazamed manages patients, doctors, schedules, appointments, consultations, prescriptions, drug inventory and payments for a clinic. The business rules live **inside PostgreSQL** (functions, stored procedures, views and triggers) and are exposed through a **FastAPI REST API** with role-based access and a dependency-free web interface. Everything runs in containers orchestrated with **docker-compose**, and the same image deploys to Railway.
 
-## Problema
+Final project for the Databases course at Universidad del Norte (Barranquilla, Colombia), built by a team of five.
 
-Muchas clínicas pequeñas agendan por teléfono o en hojas de cálculo. Eso causa:
+## Problem
 
-- citas cruzadas (un médico con dos pacientes a la misma hora),
-- citas fuera del horario del médico o en fechas pasadas,
-- inventario de farmacia desactualizado frente a lo recetado,
-- poca trazabilidad sobre quién canceló o cambió una cita,
-- ninguna información sobre inasistencias ni facturación por médico.
+Many small clinics book appointments by phone or in spreadsheets. That leads to:
 
-Trazamed resuelve esto llevando las reglas al motor de base de datos, de modo que se
-cumplan sin importar quién escriba en las tablas.
+- double bookings (one doctor with two patients at the same time),
+- appointments outside the doctor's hours or in the past,
+- pharmacy stock out of sync with what is prescribed,
+- no trace of who cancelled or changed an appointment,
+- no data on no-shows or billing per doctor.
 
-## Arquitectura
+Trazamed moves those rules into the database engine, so they hold no matter who writes to the tables.
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    C["Cliente<br/>(navegador, Swagger, Postman)"] -- "HTTP :8000" --> API
-    subgraph Docker["docker-compose · red sigec_net"]
-        API["Contenedor APP<br/>sigec_api<br/>FastAPI + psycopg"] -- "host: db : 5432" --> DB
-        DB[("Contenedor BD<br/>sigec_db<br/>PostgreSQL 16<br/>tablas, fn, sp, vw, trg")]
-        DB --- V[("Volumen pgdata")]
+    C["Client<br/>(browser, Swagger, Postman)"] -- "HTTP :8000" --> API
+    subgraph Docker["docker-compose · network sigec_net"]
+        API["App container<br/>sigec_api<br/>FastAPI + psycopg"] -- "host: db : 5432" --> DB
+        DB[("DB container<br/>sigec_db<br/>PostgreSQL 16<br/>tables, fn, sp, vw, trg")]
+        DB --- V[("pgdata volume")]
     end
     S["./sql/*.sql"] -. "docker-entrypoint-initdb.d" .-> DB
 ```
 
-- El cliente **solo habla con la API**. La BD no publica puertos al exterior.
-- La API se conecta a la BD usando el nombre del servicio `db` como host.
-- Los scripts de `sql/` se ejecutan solos la primera vez que se crea el volumen.
-- El volumen `pgdata` conserva los datos al reiniciar o recrear los contenedores.
+- The client **only talks to the API**; the database exposes no public ports.
+- The API reaches the database through the `db` service name, using a connection pool.
+- The `sql/` scripts run automatically the first time the volume is created; on Railway the API applies them on first start if the schema is missing.
+- Database errors raised by procedures and triggers (`RAISE EXCEPTION`) reach the client as JSON with a proper HTTP status (400, 404 or 409).
 
-![Arquitectura](docs/arquitectura.png)
+![Architecture](docs/arquitectura.png)
 
-## Requisitos
+## Tech stack
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (incluye `docker compose`), **o**
-- Docker instalado dentro de WSL (Ubuntu). En ese caso basta con hacer doble clic en
-  **`INICIAR_SIGEC.bat`** (detener con `DETENER_SIGEC.bat`). Mantenga abierta la ventana
-  de logs durante la demo, porque así WSL no se apaga.
+PostgreSQL 16 (PL/pgSQL) · Python · FastAPI · psycopg 3 + psycopg-pool · Uvicorn · HTML, CSS and vanilla JavaScript · Docker and docker-compose · Railway.
 
-## Cómo levantar el proyecto
+## What it delivers
+
+| Requirement | Course minimum | Trazamed |
+|---|---|---|
+| Normalized model (3NF) | 6 tables | 10 domain tables (+ users and access audit) |
+| Containers | App + DB | `sigec_api` + `sigec_db`, internal network and volume |
+| REST API with CRUD | 1 API | FastAPI with CRUD and endpoints backed by database logic |
+| Functions | 2 | 3 |
+| Procedures with transactions | 2 | 4 |
+| Views | 2 | 3 |
+| Triggers | 2 | 3 |
+
+### Logic in the database
+
+| Type | Name | Purpose |
+|---|---|---|
+| Function | `fn_edad_paciente` | Patient's current age (no stored derived value) |
+| Function | `fn_medico_disponible` | Checks schedule, active status and overlapping appointments |
+| Function | `fn_total_facturado` | Total billed by a doctor in a date range |
+| Procedure | `sp_agendar_cita` | Books with validations and a `FOR UPDATE` lock against concurrency |
+| Procedure | `sp_atender_cita` | Consultation, prescription, payment and status in **one transaction** |
+| Procedure | `sp_registrar_medico` | Creates a doctor and a Mon–Fri schedule in one transaction |
+| Procedure | `sp_cambiar_estado_cita` | Cancels or marks a no-show following state rules |
+| View | `vw_agenda_detallada` | Appointment + patient + doctor + specialty + payment |
+| View | `vw_resumen_medico` | Appointments by status, no-show rate and billing per doctor |
+| View | `vw_inventario_medicamentos` | Stock, prescribed units and low-stock alert |
+| Trigger | `trg_auditoria_cita` | Audits creation and status/date changes, with the app user and the DB user |
+| Trigger | `trg_validar_cita` | Blocks appointments in the past and changes to closed appointments |
+| Trigger | `trg_descontar_stock` | Deducts inventory when prescribing and blocks if stock is insufficient |
+
+Tested end to end: booking (and rejection of overlaps, out-of-hours and past dates), attending (consultation, prescription, payment and stock deduction), the **rollback** when stock runs out, cancellation, no-shows, auditing, reports and CRUD.
+
+## Security and access control
+
+- **Sessions:** passwords hashed with PBKDF2-SHA256, signed `HttpOnly` cookie, 15-minute inactivity timeout with an in-browser warning.
+- **Brute-force protection:** 5 consecutive failed passwords lock the account for 15 minutes; admins can unlock it. New passwords need at least 10 characters with mixed case and a number.
+- **RBAC with deny by default:** the permission matrix is in `app/src/permisos.py`, and the role is re-checked in the database on every request, so role changes and deactivations apply immediately.
+- **Data minimization by role:** only the treating doctor and the patient can read the clinical history; the pharmacy sees only drug, quantity and instructions.
+- **Access audit:** logins, failed attempts, denied access, clinical-history reads and role changes are stored in `auditoria_acceso`.
+
+| Role | Demo account | Password | Can do |
+|---|---|---|---|
+| Admin | `demo` | `Demo2026!` | Everything: users, roles, permission matrix, access audit |
+| Front desk | `recepcion` | `Recepcion2026!` | Scheduling and patient data; no clinical history or inventory |
+| Doctor | `medico` | `Medico2026!` | Own appointments and patients, attend and prescribe |
+| Pharmacy | `farmacia` | `Farmacia2026!` | Inventory and prescriptions to dispense (no clinical data) |
+| Patient | `paciente` | `Paciente2026!` | Self-service portal: book, cancel and view own history |
+
+Demo accounts use fictitious data and are never locked (their passwords are public). Anyone who signs up at `/login` becomes a Patient.
+
+## Web interface
+
+Served by the API container from `app/src/static/` (no front-end dependencies).
+
+| Section | What it does | Database logic used |
+|---|---|---|
+| Home | KPIs, upcoming appointments, billing per doctor, stock alerts | `vw_resumen_medico`, `vw_agenda_detallada`, `vw_inventario_medicamentos` |
+| Appointments | Filter, book free slots, attend with prescription, cancel, mark no-show, audit trail | `fn_medico_disponible`, `sp_agendar_cita`, `sp_atender_cita`, `sp_cambiar_estado_cita`, triggers |
+| Patients | CRUD, search and appointment history | `fn_edad_paciente`, `vw_agenda_detallada` |
+| Doctors | Cards with KPIs, CRUD, schedule, agenda and billing by range | `fn_total_facturado`, `vw_resumen_medico` |
+| Pharmacy | Inventory, low-stock alert and restocking | `vw_inventario_medicamentos`, `trg_descontar_stock` |
+| Reports | Daily billing, doctor performance, audit log and CSV export | `vw_resumen_medico`, `trg_auditoria_cita` |
+| DB Lab | Live scenarios: double booking, rollback, past appointment, functions, auditing | `sp_*`, `fn_*`, `trg_*` |
+
+Extras: light/dark theme, `Ctrl+K` command palette, weekly calendar, SVG charts and a **DB Activity** panel that shows which function, procedure, view or trigger ran for each action.
+
+## Main endpoints
+
+| Method | Route | Uses |
+|---|---|---|
+| GET/POST/PUT/PATCH/DELETE | `/especialidades`, `/medicos`, `/pacientes`, `/medicamentos`, `/horarios` | CRUD |
+| GET | `/medicos/{id}/turnos-libres?fecha=` | `fn_medico_disponible` |
+| GET | `/medicos/{id}/facturado?desde=&hasta=` | `fn_total_facturado` |
+| GET | `/citas` (filters: status, doctor, patient, dates) | `vw_agenda_detallada` |
+| POST | `/citas` | `sp_agendar_cita` + `trg_validar_cita` + `trg_auditoria_cita` |
+| POST | `/citas/{id}/atender` | `sp_atender_cita` + `trg_descontar_stock` |
+| POST | `/citas/{id}/cancelar`, `/citas/{id}/inasistencia` | `sp_cambiar_estado_cita` |
+| GET | `/reportes/medicos`, `/reportes/inventario?solo_bajo=true` | `vw_resumen_medico`, `vw_inventario_medicamentos` |
+
+Interactive API docs (Swagger) are available at `/docs`.
+
+## Getting started
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker inside WSL: double-click `INICIAR_SIGEC.bat`).
 
 ```bash
 docker compose up -d --build
 ```
 
-Luego abra:
-
-- **Página de inicio (landing):** <http://localhost:8000> · **Acceso y registro:** <http://localhost:8000/login> · **Panel:** <http://localhost:8000/app>
-- Documentación interactiva de la API (Swagger): <http://localhost:8000/docs>
-- Estado del sistema: <http://localhost:8000/health>
-
-### Acceso de usuarios
-
-La landing es pública. El panel y la API exigen sesión: `/login` permite **ingresar** o **crear cuenta**
-(contraseñas con PBKDF2-SHA256, cookie `HttpOnly` firmada, límite de intentos). El nombre del usuario queda en
-la auditoría de cada cita (`auditoria_cita.usuario_app`). En producción defina `SECRET_KEY`.
-
-**Roles y permisos (RBAC).** La matriz está en `app/src/permisos.py`; el servidor niega por defecto lo que no
-está permitido y revisa el rol en la base de datos en cada petición (un cambio de rol o una cuenta desactivada
-surten efecto de inmediato). Los datos sensibles se separan por rol: la historia clínica solo la leen el médico
-tratante y el propio paciente, y Farmacia recibe únicamente medicamento, cantidad e indicación.
-
-| Rol | Cuenta demo | Contraseña | Qué puede hacer |
-|---|---|---|---|
-| Administrador | `demo` | `Demo2026!` | Todo: usuarios, roles, matriz de permisos, auditoría de accesos |
-| Recepción | `recepcion` | `Recepcion2026!` | Agenda y datos del paciente; sin historia clínica ni inventario |
-| Médico | `medico` | `Medico2026!` | Sus citas y pacientes, atender y formular, historia de sus consultas |
-| Farmacia | `farmacia` | `Farmacia2026!` | Inventario y fórmulas por dispensar (sin diagnóstico ni datos clínicos) |
-| Paciente | `paciente` | `Paciente2026!` | Su portal: agendar, cancelar y ver su propia historia |
-
-Quien se registra en `/login` queda como **Paciente** (se vincula por documento y fecha de nacimiento). El personal
-lo crea un administrador en la vista **Usuarios**. La auditoría de accesos (`auditoria_acceso`) registra inicios de
-sesión, intentos fallidos, accesos denegados, lecturas de historia clínica y cambios de rol. La tabla `usuario` y
-`auditoria_acceso` se crean solas (`sql/07_usuarios.sql`).
-
-**Sesión y bloqueo de cuentas.** La sesión se cierra tras **15 minutos sin actividad** (el navegador avisa un
-minuto antes y permite seguir conectado; el servidor lo vuelve a comprobar en cada petición). Tras **5 contraseñas
-incorrectas seguidas** la cuenta queda **bloqueada 15 minutos**; un administrador puede desbloquearla en la vista
-Usuarios. Las cuentas demo no se bloquean (su clave es pública). Las contraseñas nuevas exigen mínimo 10 caracteres
-con mayúscula, minúscula y número, sin el nombre de usuario ni claves comunes. Todo queda en `auditoria_acceso`
-(`LOGIN_FALLIDO`, `CUENTA_BLOQUEADA`, `DESBLOQUEO`, `LOGOUT_INACTIVIDAD`). Se ajusta con las variables
-`SESION_INACTIVIDAD_MIN`, `MAX_INTENTOS_FALLIDOS` y `BLOQUEO_MINUTOS` (ver `.env.example`).
-
-### Interfaz web
-
-La interfaz (HTML, CSS y JavaScript sin dependencias, en `app/src/static/`) la sirve el
-mismo contenedor de la API y consume sus endpoints. Tiene estas secciones:
-
-| Sección | Qué permite | Lógica de BD que usa |
-|---|---|---|
-| Inicio | Indicadores, próximas citas, facturación por médico, alertas de stock | `vw_resumen_medico`, `vw_agenda_detallada`, `vw_inventario_medicamentos` |
-| Agenda de citas | Filtrar, agendar con turnos libres, atender con fórmula, cancelar, marcar inasistencia, ver detalle y auditoría | `fn_medico_disponible`, `sp_agendar_cita`, `sp_atender_cita`, `sp_cambiar_estado_cita`, triggers |
-| Pacientes | CRUD, búsqueda e historial de citas | `fn_edad_paciente`, `vw_agenda_detallada` |
-| Médicos | Tarjetas con indicadores, CRUD, horario, agenda y facturación por rango | `fn_total_facturado`, `vw_resumen_medico` |
-| Farmacia | Inventario, alerta de stock bajo y reabastecimiento | `vw_inventario_medicamentos`, `trg_descontar_stock` |
-| Reportes | Facturación diaria, desempeño por médico, auditoría y exportación CSV | `vw_resumen_medico`, `trg_auditoria_cita` |
-| Laboratorio BD | Escenarios en vivo: doble reserva, rollback, cita en el pasado, funciones, auditoría | `sp_*`, `fn_*`, `trg_*` |
-
-Extras de la interfaz: tema claro/oscuro, paleta de comandos `Ctrl+K`, calendario semanal, gráficos SVG y un panel **Actividad de la BD** (tecla `` ` ``) que muestra qué función, procedimiento, vista o trigger ejecutó cada acción.
-| Especialidades | CRUD y valor de la consulta | — |
-
-Otros comandos útiles:
+Then open <http://localhost:8000> (landing), `/login`, `/app` (dashboard), `/docs` (Swagger) or `/health`.
 
 ```bash
-docker compose logs -f api      # ver logs de la API
-docker compose ps               # estado de los contenedores
-docker compose down             # detener (conserva los datos)
-docker compose down -v          # detener y BORRAR datos (vuelve a correr los scripts SQL)
-docker compose exec db psql -U sigec -d sigec   # consola SQL dentro del contenedor
+docker compose logs -f api      # API logs
+docker compose down             # stop (keeps data)
+docker compose down -v          # stop and DELETE data (SQL scripts run again)
+docker compose exec db psql -U sigec -d sigec   # SQL console
 ```
 
-> Los scripts de `sql/` solo se ejecutan cuando el volumen está vacío. Si modifica
-> un script, use `docker compose down -v` y vuelva a levantar el proyecto.
+The seed (`sql/06_seed.sql`) loads 6 specialties, 8 doctors with schedules, 20 patients, 10 drugs and 29 appointments, with dates computed from the current day so the demo works any day. Cloud deployment steps are in [`docs/RAILWAY.md`](docs/RAILWAY.md) (in Spanish).
 
-## Despliegue en la nube (Railway)
-
-`Dockerfile` y `railway.json` en la raíz permiten desplegar la API en Railway con su PostgreSQL gestionado;
-la API crea el esquema y los datos la primera vez. Guía paso a paso: [docs/RAILWAY.md](docs/RAILWAY.md).
-
-## Estructura del repositorio
+## Repository structure
 
 ```
-sigec/
-├── docker-compose.yml
-├── .env.example            # variables opcionales (credenciales, puerto)
-├── README.md
-├── app/
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── src/
-│       ├── main.py         # app FastAPI, manejo de errores de la BD
-│       ├── db.py           # pool de conexiones (host = db)
-│       ├── crud.py         # generador de endpoints CRUD
-│       ├── routers.py      # endpoints que usan fn, sp, vw y triggers
-│       └── schemas.py      # validación de datos de entrada
-├── sql/
-│   ├── 01_schema.sql       # 10 tablas, relaciones y restricciones
-│   ├── 02_functions.sql    # 3 funciones
-│   ├── 03_procedures.sql   # 3 procedimientos con transacciones
-│   ├── 04_views.sql        # 3 vistas
-│   ├── 05_triggers.sql     # 3 triggers
-│   └── 06_seed.sql         # datos de prueba
-├── scripts/levantar_wsl.sh # arranque con el Docker de WSL
-├── INICIAR_SIGEC.bat / DETENER_SIGEC.bat
-└── docs/
-    ├── diagrama_er.png / .md       # diagrama ER (imagen y Mermaid)
-    ├── arquitectura.png
-    ├── Trazamed_Documento_Entregable.docx  # documento entregable (≤ 5 páginas)
-    ├── guion_demo.md               # pasos de la demo en vivo
-    ├── api_estructura.png          # diagrama de la estructura de la API
-    └── generar_diagramas.py        # regenera diagrama_er.png y arquitectura.png
+├── docker-compose.yml, Dockerfile, railway.json
+├── app/src/
+│   ├── main.py         # FastAPI app, middleware, DB error handling
+│   ├── auth.py         # sessions, sign-up, lockout
+│   ├── permisos.py     # RBAC matrix
+│   ├── db.py           # connection pool
+│   ├── crud.py         # generic CRUD endpoint factory
+│   ├── routers.py      # endpoints backed by fn, sp, vw and triggers
+│   ├── schemas.py      # input validation
+│   └── static/         # web interface
+├── sql/                # 01_schema … 07_usuarios
+└── docs/               # ER diagram, architecture, deliverable, demo script
 ```
 
-## Lógica programada en la base de datos
+## Team
 
-| Tipo | Nombre | Propósito |
-|---|---|---|
-| Función | `fn_edad_paciente` | Edad actual del paciente (no se guarda un dato derivado) |
-| Función | `fn_medico_disponible` | Valida horario, estado activo y cruces de citas |
-| Función | `fn_total_facturado` | Total facturado por un médico en un rango de fechas |
-| Procedimiento | `sp_agendar_cita` | Agenda con validaciones y bloqueo `FOR UPDATE` contra la concurrencia |
-| Procedimiento | `sp_atender_cita` | Consulta, fórmula, pago (consulta + medicamentos) y estado en **una transacción**; no atiende citas de días futuros |
-| Procedimiento | `sp_registrar_medico` | Alta de médico + horario L–V en una transacción |
-| Procedimiento | `sp_cambiar_estado_cita` | Cancelar o marcar inasistencia con reglas de estado |
-| Vista | `vw_agenda_detallada` | Cita + paciente + médico + especialidad + pago |
-| Vista | `vw_resumen_medico` | Citas por estado, % de inasistencia y facturación por médico |
-| Vista | `vw_inventario_medicamentos` | Stock, unidades recetadas y alerta de stock bajo |
-| Trigger | `trg_auditoria_cita` | Auditoría de creación y cambios de estado o fecha, con operador de la app (`usuario_app`) y usuario de BD |
-| Trigger | `trg_validar_cita` | Impide citas en el pasado y cambios sobre citas cerradas |
-| Trigger | `trg_descontar_stock` | Descuenta el inventario al recetar y bloquea si no alcanza |
-
-## Endpoints principales
-
-| Método | Ruta | Usa |
-|---|---|---|
-| GET/POST/PUT/PATCH/DELETE | `/especialidades`, `/medicos`, `/pacientes`, `/medicamentos`, `/horarios` | CRUD |
-| GET | `/pacientes/{id}/edad` | `fn_edad_paciente` |
-| GET | `/pacientes/{id}/historial` | `vw_agenda_detallada` |
-| GET | `/medicos/{id}/disponibilidad?fecha_hora=` | `fn_medico_disponible` |
-| GET | `/medicos/{id}/turnos-libres?fecha=` | `fn_medico_disponible` |
-| GET | `/medicos/{id}/facturado?desde=&hasta=` | `fn_total_facturado` |
-| GET | `/medicos/{id}/agenda` | `vw_agenda_detallada` |
-| GET | `/citas` (filtros: estado, médico, paciente, fechas) | `vw_agenda_detallada` |
-| POST | `/citas` | `sp_agendar_cita` + `trg_validar_cita` + `trg_auditoria_cita` |
-| POST | `/medicos/con-horario` | `sp_registrar_medico` |
-| POST | `/citas/{id}/atender` | `sp_atender_cita` + `trg_descontar_stock` |
-| POST | `/citas/{id}/cancelar`, `/citas/{id}/inasistencia` | `sp_cambiar_estado_cita` |
-| GET | `/citas/{id}/consulta` | consulta + fórmula |
-| GET | `/citas/{id}/auditoria`, `/reportes/auditoria` | tabla llenada por `trg_auditoria_cita` |
-| GET | `/reportes/medicos` | `vw_resumen_medico` |
-| GET | `/reportes/inventario?solo_bajo=true` | `vw_inventario_medicamentos` |
-
-Los errores de negocio que lanzan los procedimientos y triggers (`RAISE EXCEPTION`)
-llegan al cliente como JSON con un código HTTP adecuado (400, 404 o 409).
-
-## Datos de prueba
-
-`06_seed.sql` carga 6 especialidades, 8 médicos con horarios, 20 pacientes,
-10 medicamentos y 29 citas: 4 programadas para hoy (para atender en la demo), el historial de las dos semanas anteriores
-(atendidas, canceladas e inasistencias, con consultas, fórmulas y pagos) y la
-agenda de la semana siguiente. Las fechas se calculan a partir del día actual,
-así la demo funciona cualquier día.
-
-## Equipo
-
-| Integrante | Rol en la sustentación |
-|---|---|
-| Andrés Parejo | Problema y alcance |
-| Valeria Flórez | Modelo de datos |
-| Sara Ibañez | Arquitectura y contenedores |
-| Víctor Mendoza | Funciones y procedimientos |
-| Santiago Molina | Vistas y triggers |
-| Todo el equipo (conduce Valeria Flórez) | Demo en vivo y conclusiones |
+Andrés Parejo · **Valeria Flórez** (data model, led the live demo) · Sara Ibañez · Víctor Mendoza · Santiago Molina
